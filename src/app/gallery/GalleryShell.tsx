@@ -28,6 +28,7 @@ import ViewerActions from "../ViewerActions";
 import BulkActionBar from "../BulkActionBar";
 import GeotagRecapModal from "../GeotagRecapModal";
 import CaptureTimeModal from "../CaptureTimeModal";
+import { useAtelierHandoff } from "../useAtelierHandoff";
 import { applyMoved, type CorrectionMode } from "@/lib/captureCorrectionTypes";
 import DevicePickerModal, {
   applyDeviceChange,
@@ -790,6 +791,9 @@ export default function GalleryShell({
     ids: number[];
     mode: CorrectionMode;
   } | null>(null);
+  // "Open in Atelier…" (docs/ATELIER-HANDOFF.md): `open` is undefined while
+  // the instance has no ATELIER_URL, which hides the entry everywhere.
+  const atelier = useAtelierHandoff();
   const [deviceFlow, setDeviceFlow] = useState<{
     ids: number[];
     withoutBody: number;
@@ -1296,10 +1300,12 @@ export default function GalleryShell({
           onRegenerate={() => regenerateSelection([...selected])}
           onGeocode={() => geocodeSelection([...selected])}
           onCorrectTime={() => setCaptureFlow({ ids: [...selected], mode: "shift" })}
+          onOpenInAtelier={atelier.open && (() => atelier.open?.([...selected], "selection"))}
           onMl={() => mlSelection([...selected])}
         />
       )}
 
+      {atelier.modal}
       {captureFlow && (
         <CaptureTimeModal
           ids={captureFlow.ids}
@@ -1483,6 +1489,7 @@ export default function GalleryShell({
                     onRegenerate={() => regenerateSelection([it.id])}
                     onGeocode={() => geocodeSelection([it.id])}
                     onCorrectTime={() => setCaptureFlow({ ids: [it.id], mode: "shift" })}
+                    onOpenInAtelier={atelier.open && (() => atelier.open?.([it.id], "asset"))}
                     onMl={() => mlSelection([it.id])}
                   />
                 )
@@ -1501,6 +1508,7 @@ export default function GalleryShell({
                     onGeocode={() => geocodeSelection([it.id])}
                     onGeotag={() => geotagSelection([it.id])}
                     onCorrectTime={() => setCaptureFlow({ ids: [it.id], mode: "shift" })}
+                    onOpenInAtelier={atelier.open && (() => atelier.open?.([it.id], "asset"))}
                     onMl={() => mlSelection([it.id])}
                     onDelete={async () => {
                       // A burst frame the feed does not hold leaves the list as

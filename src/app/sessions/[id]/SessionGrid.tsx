@@ -34,6 +34,7 @@ import ViewerActions from "@/app/ViewerActions";
 import BulkActionBar from "@/app/BulkActionBar";
 import GeotagRecapModal from "@/app/GeotagRecapModal";
 import CaptureTimeModal from "@/app/CaptureTimeModal";
+import { useAtelierHandoff } from "@/app/useAtelierHandoff";
 import ClockSuggestionCards, { suggestionKey } from "@/app/ClockSuggestionCards";
 import {
   applyMoved,
@@ -1003,6 +1004,9 @@ export default function SessionGrid({
     devices?: string[];
     shiftS?: number;
   } | null>(null);
+  // "Open in Atelier…" (docs/ATELIER-HANDOFF.md): `open` is undefined while
+  // the instance has no ATELIER_URL, which hides the entry everywhere.
+  const atelier = useAtelierHandoff();
 
   // Clocks that look wrong in this session (lib/clockSuggestions.ts): read
   // once the session is there, never blocking the grid. Suggestions only —
@@ -1506,6 +1510,7 @@ export default function SessionGrid({
             onSetDevice={() => openSetDevice([...selected])}
             onExempt={(exempt) => exemptSelection([...selected], exempt)}
             onCorrectTime={() => setCaptureFlow({ ids: [...selected], mode: "shift" })}
+            onOpenInAtelier={atelier.open && (() => atelier.open?.([...selected], "selection"))}
             onMl={() => mlAnalyze([...selected])}
             onDelete={() => removeAssets([...selected])}
           />
@@ -1708,6 +1713,7 @@ export default function SessionGrid({
               onGeocode={() => geocode([a.id])}
               onGeotag={() => openGeotag([a.id])}
               onCorrectTime={() => setCaptureFlow({ ids: [a.id], mode: "shift" })}
+              onOpenInAtelier={atelier.open && (() => atelier.open?.([a.id], "asset"))}
               onMl={() => mlAnalyze([a.id])}
               onDelete={async () => {
                 // A burst frame the grid does not hold leaves the list as it
@@ -1812,6 +1818,7 @@ export default function SessionGrid({
         />
       )}
 
+      {atelier.modal}
       {captureFlow && (
         <CaptureTimeModal
           ids={captureFlow.ids}

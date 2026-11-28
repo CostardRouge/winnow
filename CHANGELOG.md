@@ -9,6 +9,15 @@ were given after the fact to the history's turning points.
 
 ## [Unreleased]
 
+### Added
+
+- Open in Atelier: a photo or a video in the viewer (⋯ More), or a selection from the selection bar of the Gallery
+  and of a session, can be handed to Atelier, the editing app, in a new tab. A dialog says what will travel, suggests
+  Develop, Studio, Trips or "let Atelier ask" (a tool that cannot take these media is greyed with the reason), and
+  checks what Winnow can know first: that Atelier may call this instance back, whether a finished edit can come back
+  from your account, and which media have no proxy yet. The link names this instance and the hand-off, never a file
+  or a folder. Offered once the instance sets `ATELIER_URL`; Atelier needs its own update to open these links.
+
 ### Fixed
 
 - Culling a burst frame by frame: in the viewer, a pick, reject, stars, ♥ or tag given to a frame chosen in the

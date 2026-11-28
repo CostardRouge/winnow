@@ -58,6 +58,10 @@ x-winnow-env: &winnow-env
   # Browser apps (Atelier) allowed to call the API cross-origin with the session
   # cookie — exact origins, comma-separated, empty = off. See lib/cors.ts.
   CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+  # Where "Open in Atelier…" sends people (empty = the verb is hidden), and
+  # whether a hand-off may name the session's full NAS path. lib/handoffs.ts.
+  ATELIER_URL: ${ATELIER_URL:-}
+  ATELIER_SHARE_PATH: ${ATELIER_SHARE_PATH:-false}
   # Sign in through Sésame (lib/sesame.ts): the three or none.
   SESAME_ISSUER: ${SESAME_ISSUER:-}
   SESAME_CLIENT_ID: ${SESAME_CLIENT_ID:-}

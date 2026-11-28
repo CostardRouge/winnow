@@ -10645,3 +10645,137 @@ html[data-theme="dark"] .btn-primary:hover {
     color: var(--color-text);
   }
 }
+
+/* =========================================================================
+   "Open in Atelier…" (AtelierHandoffModal, migration 0063) — the one dialog
+   behind the viewer's ⋯ and the bulk bars. docs/ATELIER-HANDOFF.md §4.3.
+   ========================================================================= */
+@layer components {
+  .handoff {
+    @apply flex max-h-[90dvh] max-w-[600px] flex-col gap-3 overflow-y-auto;
+  }
+  .handoff:focus {
+    outline: none;
+  }
+  .handoff-lede,
+  .handoff-foot {
+    @apply m-0 text-[13px];
+    color: var(--color-muted);
+  }
+  .handoff-lede b {
+    @apply font-medium;
+    color: var(--color-text);
+  }
+  .handoff-foot {
+    @apply mr-auto min-w-0 flex-1 text-[12px];
+  }
+  .handoff .modal-actions {
+    @apply flex-wrap items-center;
+  }
+  /* A phone gives the note its own row, so the two buttons share the next. */
+  .handoff .modal-actions .handoff-foot {
+    @apply basis-full sm:basis-[220px];
+  }
+  .handoff .modal-actions .btn {
+    @apply flex-none whitespace-nowrap;
+  }
+  .handoff-loading {
+    @apply flex items-center gap-2 text-[13px];
+    color: var(--color-muted);
+  }
+  .handoff-section {
+    @apply m-0 flex flex-col gap-2 border-0 p-0;
+  }
+  .handoff-label {
+    @apply p-0 text-left text-[11px] uppercase tracking-wider;
+    color: var(--color-muted);
+  }
+  .handoff-text {
+    @apply m-0 text-[13px];
+    color: var(--color-muted);
+  }
+  .handoff-text b {
+    @apply font-semibold;
+    color: var(--color-text);
+  }
+  .handoff-tools {
+    @apply grid grid-cols-1 gap-2 sm:grid-cols-2;
+  }
+  .handoff-tool {
+    @apply relative flex cursor-pointer flex-col gap-0.5 rounded-[var(--radius)] border px-3 py-2.5;
+    min-height: var(--control-h-lg);
+    border-color: var(--color-border-strong);
+  }
+  /* The radio stays in the accessibility tree and takes the keyboard; the
+     card is what is drawn. */
+  .handoff-tool input {
+    @apply absolute h-px w-px opacity-0;
+  }
+  .handoff-tool:has(input:focus-visible) {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  .handoff-tool.is-on {
+    border-color: var(--color-text);
+    background: var(--color-surface);
+    box-shadow: inset 0 0 0 1px var(--color-text);
+  }
+  .handoff-tool.is-off {
+    @apply cursor-not-allowed border-dashed;
+    background: var(--color-bg);
+  }
+  .handoff-tool-name {
+    @apply text-[14px] font-semibold;
+    color: var(--color-text);
+  }
+  .handoff-tool.is-off .handoff-tool-name {
+    color: var(--color-muted);
+  }
+  .handoff-tool-blurb {
+    @apply text-[12px];
+    color: var(--color-muted);
+  }
+  .handoff-checks {
+    @apply m-0 flex list-none flex-col gap-2 p-0 text-[13px];
+    color: var(--color-text);
+  }
+  .handoff-checks li {
+    @apply flex items-start gap-2.5;
+  }
+  .handoff-checks li.is-block {
+    @apply rounded-[var(--radius)] border px-3 py-2.5;
+    border-color: color-mix(in srgb, var(--color-reject) 35%, transparent);
+    background: color-mix(in srgb, var(--color-reject) 10%, transparent);
+  }
+  .handoff-checks li.is-unknown {
+    color: var(--color-muted);
+  }
+  .handoff-checks code {
+    @apply text-[12px];
+    font-family: var(--font-mono);
+  }
+  .handoff-ic {
+    @apply mt-px h-[18px] w-[18px] flex-none;
+    fill: none;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .handoff-ic.is-ok {
+    stroke: var(--color-pick);
+  }
+  .handoff-ic.is-note {
+    stroke: var(--color-star);
+  }
+  .handoff-ic.is-block {
+    stroke: var(--color-reject);
+  }
+  .handoff-ic.is-unknown {
+    stroke: var(--color-faint);
+    stroke-width: 1.6;
+  }
+  .handoff-error {
+    @apply m-0 text-[13px];
+    color: var(--color-reject);
+  }
+}

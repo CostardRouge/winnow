@@ -1,10 +1,12 @@
 # Open in Atelier — handing media from Winnow to the editing half
 
-Brief, 2026-11-28. **Nothing in it is built.** It answers the open item both
+Brief, 2026-11-28. **H1–H7 are decided as proposed (§10) and Winnow's half of
+P1 is built (§11); Atelier's half — the `#/handoff` landing and the claim —
+is not, so a link opens on Atelier's home until it is.** It answers the open item both
 repositories carry — Winnow's "which surfaces get *Edit in Atelier*"
 (Atelier's `docs/winnow-bridge.md` §10) and Atelier's "Winnow's entry points
 into Atelier are undesigned, deliberately" (its `docs/memory/architecture.md`,
-2026-09-02) — with one mechanism, a **hand-off**, and lists the calls that are
+2026-09-02) — with one mechanism, a **hand-off**, and lists the calls that were
 the maintainer's (§10). Mockups of §4.3 and §4.4 (the dialog on desktop, when
 a check fails, on a phone; the session's band; the viewer's line) are on the
 "Winnow — Open in Atelier" canvas.
@@ -257,9 +259,11 @@ to *send* people, the other who may *call*.
 
 | Route | Who | Does |
 | --- | --- | --- |
-| `POST /api/handoffs` `{ asset_ids \| session_id + scope, tool_hint, target_handoff? }` | any signed-in role | freezes the ids, answers `{ id, url }` |
-| `GET /api/handoffs/:id` | owner | §4.2 |
-| `POST /api/handoffs/:id/claim` | owner (cookie or token) | stores `target`, sets `claimed_at` |
+| `GET /api/handoffs/status` | any signed-in role | is the verb offered (`ATELIER_URL`), Atelier's origin, is it in the CORS list, the role — built in P1 |
+| `POST /api/handoffs/preview` `{ asset_ids }` | any signed-in role | the dialog's What and Checks, nothing written — built in P1 |
+| `POST /api/handoffs` `{ asset_ids, scope, tool_hint }` | any signed-in role | freezes the ids, answers `{ id, count, skipped }`; the dialog builds the link — built in P1 |
+| `GET /api/handoffs/:id` | owner | §4.2 — built in P1 |
+| `POST /api/handoffs/:id/claim` | owner (cookie or token) | stores `target`, sets `claimed_at` — built in P1 |
 | `GET /api/handoffs?session_id=` / `?asset_id=` | owner | the §4.4 band, with `finals_back` |
 | `DELETE /api/handoffs/:id` | owner | *Forget* |
 
@@ -315,27 +319,62 @@ step: "send today's picks to Develop" from Claude, through the same route.
   (its `architecture.md`, 2026-09-21): hand-offs will make Atelier read many
   more thumbnails Winnow's own pages cached first. Worth shipping with P1.
 
-## 10. The maintainer's calls
+## 10. The maintainer's calls — decided 2026-11-28, as proposed
+
+He answered "go with your proposals for H1–H7". Each line below is now a
+decision, not a question.
+
 
 - **H1 — whose hand-offs does a session show?** Sessions are shared, Atelier
   documents are per account, so another user's link would open an empty
-  bucket. Proposed: your own with links, others' as a count ("2 more by
+  bucket. Decided: your own with links, others' as a count ("2 more by
   Marie"), no link.
-- **H2 — should Atelier claim documents built from its own picker?** Proposed
+- **H2 — should Atelier claim documents built from its own picker?** Decided:
   yes, in P3: otherwise *In Atelier* only knows what started in Winnow, and
   the band must say so forever.
-- **H3 — the entry points and their order.** Proposed: viewer, bulk bar,
+- **H3 — the entry points and their order.** Decided: viewer, bulk bar,
   session ⋯; folder card and calendar day later.
-- **H4 — who owns the tool list?** Proposed: Winnow carries a short *hint*
+- **H4 — who owns the tool list?** Decided: Winnow carries a short *hint*
   list (Develop, Studio, Trips, Let Atelier ask), Atelier's landing is the
   authority. The alternative — a manifest Atelier publishes — is a network
   call from Winnow's page to a static host, for a list that changes rarely.
-- **H5 — send the full NAS path?** Proposed: the folder's name always, the
+- **H5 — send the full NAS path?** Decided: the folder's name always, the
   full path only behind a setting, since only Atelier's local-files mode can
   use it and it is the one argument that describes the box.
-- **H6 — a session hand-off frozen or living?** Proposed: frozen (the
+- **H6 — a session hand-off frozen or living?** Decided: frozen (the
   repo's rule against a list that silently differs from what was shown), with
   "12 new frames since — add them?" on *Continue*.
-- **H7 — the verb's name.** *Open in Atelier…* on the generic entry, the tool
+- **H7 — the verb's name.** Decided: *Open in Atelier…* on the generic entry, the tool
   in the primary button (*Open in Develop ↗*). "Edit" promises an editor
   Trips and Recap are not.
+
+## 11. What P1 built (2026-11-28), and where it differs
+
+- **Migration `0063_app_handoffs`**: the row of §4.1 with `scope` limited to
+  `asset` and `selection` (the session, picks and ♥ scopes come with P2's
+  session ⋯, and widen the CHECK then). No `continues` column: *Continue* is
+  P2, and a column nothing writes is not shipped (`docs/memory/configuration.md`).
+- **`lib/handoffRules.ts`** (pure, shared by the dialog and the server, tested
+  alone) and **`lib/handoffs.ts`** (every query). The 30-day drop of an
+  unclaimed hand-off runs inside the owner's next `POST`, so there is no
+  janitor. A hand-off is capped at `MAX_HANDOFF_ASSETS` = 10 000 ids, said in
+  words by a 413.
+- **Two routes the §6 sketch did not have**: `status` (whether the verb shows
+  — read once per page and shared by every host) and `preview` (the dialog's
+  counts before anything is written; a POST because a selection does not fit
+  a query string).
+- **The link is built by the dialog**, not answered by the server: the host
+  Atelier must resolve is the one the BROWSER sees (`window.location.host`),
+  which a server behind Traefik and the tunnel would only guess from headers.
+- **H5 is `ATELIER_SHARE_PATH`** (off): the folder's name always travels, the
+  full `source_path` only with it on.
+- **The tools offered are the four of H4.** The mockups also drew Flight Atlas
+  for a DJI clip; it is not in the list until Atelier's landing takes it.
+- **Entry points**: the viewer's ⋯ More (Gallery and session, curation on or
+  off) and both bulk bars, through one hook (`app/useAtelierHandoff.tsx`) that
+  leaves `open` undefined while `ATELIER_URL` is empty — every host hides the
+  verb the way it hides any opt-in action.
+- **Found in the browser**: a remembered tool that cannot take the media
+  (Develop, then a video) left the dialog with a greyed choice and a dead
+  button; the dialog now falls to the first tool that fits, without forgetting
+  the remembered one.

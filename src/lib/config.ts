@@ -210,6 +210,39 @@ function originListEnv() {
     });
 }
 
+// An OPTIONAL absolute http(s) URL: empty means "not configured" (""), anything
+// else must parse, or boot fails — a typo would otherwise hide a feature with
+// no word said. urlEnv cannot do this: it always falls back to a default.
+// A path is allowed (a client app may be served under a deploy base); a query
+// or a fragment is not, since the caller appends its own `#…`.
+function optionalUrlEnv() {
+  return z
+    .string()
+    .optional()
+    .transform((raw, ctx) => {
+      const v = (raw ?? "").trim().replace(/\/+$/, "");
+      if (!v) return "";
+      let url: URL;
+      try {
+        url = new URL(v);
+      } catch {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `must be an absolute URL including the scheme, e.g. "https://atelier.example.org" (got "${raw}")`,
+        });
+        return z.NEVER;
+      }
+      if ((url.protocol !== "http:" && url.protocol !== "https:") || url.search || url.hash) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `must be an http(s) address with no query and no fragment (got "${raw}")`,
+        });
+        return z.NEVER;
+      }
+      return v;
+    });
+}
+
 // --- The schema: one entry per recognized environment variable ------------
 
 const EnvSchema = z
@@ -283,6 +316,19 @@ const EnvSchema = z
     // wildcard would hand the cookie to anything under the site. Empty (the
     // default) = no cross-origin access at all. See lib/cors.ts.
     CORS_ALLOWED_ORIGINS: originListEnv(),
+
+    // --- Open in Atelier (hand-offs, docs/ATELIER-HANDOFF.md) -------------
+    // Where "Open in Atelier…" sends people: Atelier's address, e.g.
+    // `https://atelier.steeve.website`. Empty (the default) hides the verb
+    // everywhere. Not the same fact as CORS_ALLOWED_ORIGINS — this says where
+    // to SEND a person, that one who may CALL back — and the dialog says so
+    // when this origin is missing from that list.
+    ATELIER_URL: optionalUrlEnv(),
+    // Whether a hand-off tells Atelier the session's full folder path on the
+    // NAS (`session.path`), for its local-files mode. Off by default: the
+    // folder's NAME always travels; the path is the one argument that
+    // describes the box (the brief's H5).
+    ATELIER_SHARE_PATH: boolEnv(false),
 
     // --- Sésame (the portfolio's sign-in, OpenID Connect) ------------------
     // A second door beside the password: "Sign in with Sésame" on /login,
@@ -562,6 +608,12 @@ function loadConfig() {
     // Client apps trusted cross-origin (cf. lib/cors.ts). Empty = CORS off.
     cors: {
       allowedOrigins: e.CORS_ALLOWED_ORIGINS,
+    },
+
+    // "Open in Atelier" (lib/handoffs.ts); url "" = the verb is hidden.
+    atelier: {
+      url: e.ATELIER_URL,
+      sharePath: e.ATELIER_SHARE_PATH,
     },
 
     // Sign-in through Sésame (cf. lib/sesame.ts); null = not configured.
