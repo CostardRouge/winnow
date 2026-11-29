@@ -72,9 +72,9 @@ test("a folder's name is the last segment of its path", () => {
   assert.equal(folderName("/nas/Sony/Organized/2025-03-14 Noosa/"), "2025-03-14 Noosa");
 });
 
-test("Develop is greyed with its reason when there is no still, and says what stays behind", () => {
-  assert.deepEqual(toolFit("develop", 0, 1), { ok: false, why: "Takes stills. This is a video." });
-  assert.deepEqual(toolFit("develop", 41, 7), { ok: true, note: "The 7 videos stay behind." });
-  assert.deepEqual(toolFit("develop", 3, 1), { ok: true, note: "The 1 video stays behind." });
+test("Develop takes videos as clips, and says what a clip takes", () => {
+  assert.deepEqual(toolFit("develop", 0, 1), { ok: true, note: "1 video joins as a clip: colour, look and crop." });
+  assert.deepEqual(toolFit("develop", 41, 7), { ok: true, note: "7 videos join as clips: colour, look and crop." });
+  assert.deepEqual(toolFit("develop", 3, 0), { ok: true, note: null });
   assert.deepEqual(toolFit("studio", 0, 1), { ok: true, note: null });
 });

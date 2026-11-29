@@ -181,7 +181,8 @@ bulk»):
    ♥ · The selection* (the shared "one of N" picker). RAW+JPEG pairs count
    once, as the grid does.
 2. **Where in Atelier** — a short list of tools that can take this media:
-   *Develop* (photos, RAW), *Studio* (video and photos), *Trips* (a day or a
+   *Develop* (photos, RAW, and videos as clips — colour, look and crop; since
+   2026-11-29, `docs/memory/frontend.md`), *Studio* (video and photos), *Trips* (a day or a
    span), *Let Atelier ask*. A tool that cannot take the media is shown
    greyed with the reason, never hidden. The last choice is remembered
    (`localStorage`, a per-viewer convenience).

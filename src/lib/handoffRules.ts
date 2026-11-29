@@ -148,12 +148,19 @@ export function folderName(sourcePath: string): string {
 // is only what Winnow can see from the media's kinds.
 export type ToolFit = { ok: true; note: string | null } | { ok: false; why: string };
 
-export function toolFit(tool: HandoffTool, photos: number, videos: number): ToolFit {
+export function toolFit(tool: HandoffTool, _photos: number, videos: number): ToolFit {
   const plural = (n: number, one: string, many: string) => `${n.toLocaleString("en-GB")} ${n === 1 ? one : many}`;
   switch (tool) {
+    // A Develop roll takes a video as a CLIP (Atelier's `isClipPicture`): the
+    // colour, the look and one crop held still, delivered as an MP4 — never a
+    // mask, a repair or a lens warp, which are passes over one still frame.
+    // Said here, because "stays behind" was never true: Atelier puts every
+    // medium of the hand-off on the roll.
     case "develop":
-      if (photos === 0) return { ok: false, why: videos === 1 ? "Takes stills. This is a video." : "Takes stills. These are videos." };
-      return { ok: true, note: videos > 0 ? `The ${plural(videos, "video stays", "videos stay")} behind.` : null };
+      return {
+        ok: true,
+        note: videos > 0 ? `${plural(videos, "video joins as a clip", "videos join as clips")}: colour, look and crop.` : null,
+      };
     case "studio":
     case "roadtrip":
     case "ask":

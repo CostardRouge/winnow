@@ -18,6 +18,9 @@ were given after the fact to the history's turning points.
 
 ### Changed
 
+- Open in Atelier: Develop now takes videos too, and the dialog says how — « 7 videos join as clips: colour, look and
+  crop » — instead of claiming they stay behind (Atelier already put them on the roll). A selection of videos alone
+  can go to Develop.
 - When Winnow is connected to Sésame, the sign-in page now leads with « Sign in with Sésame », the same button
   every app of the house shows (Sésame's ink plate with its arch; paper in the dark theme). The username and password
   stay below it as « another way in », for the day Sésame is down; an instance without Sésame shows the password

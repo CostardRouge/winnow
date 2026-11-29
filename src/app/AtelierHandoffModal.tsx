@@ -76,7 +76,7 @@ const SCOPE_LABEL: Record<SessionScope, string> = { session: "All", picks: "Pick
 const shortTitle = (t: string) => (t.length > 28 ? `${t.slice(0, 27)}…` : t);
 
 const TOOLS: Record<HandoffTool, { label: string; blurb: string; button: string }> = {
-  develop: { label: "Develop", blurb: "Photos and RAW, developed one by one.", button: "Open in Develop" },
+  develop: { label: "Develop", blurb: "Photos, RAW and clips, developed one by one.", button: "Open in Develop" },
   studio: { label: "Studio", blurb: "Video and photos, cut into a piece.", button: "Open in Studio" },
   roadtrip: { label: "Trips", blurb: "A day or a span, told as a trip.", button: "Open in Trips" },
   ask: { label: "Let Atelier ask", blurb: "Pick the tool when it opens.", button: "Open in Atelier" },
@@ -185,7 +185,7 @@ export default function AtelierHandoffModal({
           return;
         }
         setContinueId("new");
-        // The remembered tool may not take these media (Develop and a video):
+        // The remembered tool may not take these media (whatever `toolFit` refuses):
         // fall to the first one that does, without forgetting the choice.
         setTool((cur) => (fits(cur) ? cur : (HANDOFF_TOOLS.find(fits) ?? cur)));
       })
