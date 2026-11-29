@@ -50,6 +50,22 @@ export function corsResponseHeaders(origin: string): Record<string, string> {
   };
 }
 
+// What EVERY API answer carries, whoever asked: the grant above for an
+// allowed origin, and otherwise `Vary: Origin` alone. The alone case is the
+// one that bites. Winnow's own pages ask for a derivative with no `Origin`
+// (a plain <img>), get no grant, and the browser caches that answer for a
+// year (`immutable`); Chrome shares that cache across one SITE, and Atelier
+// is the same site. Without the Vary, Atelier's credentialed <img> for the
+// same URL is served the grant-less entry and fails before it reaches the
+// network — on every device that browsed Winnow first, for as long as the
+// entry lives. With it, the browser knows the entry answered "no Origin" and
+// asks again for Atelier's. Atelier heals such entries itself
+// (`cache-heal.ts` there), one failed request each, in the console; this
+// stops it at the source.
+export function apiResponseHeaders(allowedOrigin: string | null): Record<string, string> {
+  return allowedOrigin ? corsResponseHeaders(allowedOrigin) : { Vary: "Origin" };
+}
+
 // The PREFLIGHT answer. Methods are the API's whole surface; headers echo what
 // the browser asked for (Range, Content-Type, If-None-Match…) rather than a
 // list that drifts. Ten minutes of caching keeps a scrubbing <video> from

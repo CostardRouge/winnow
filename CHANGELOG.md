@@ -9,6 +9,13 @@ were given after the fact to the history's turning points.
 
 ## [Unreleased]
 
+### Fixed
+
+- Atelier no longer refuses Winnow's thumbnails after you browsed the same folder here: opening a hand-off of a
+  folder you had just looked at filled Atelier's console with « blocked by CORS policy » for every thumbnail, and its
+  previews took a second try to appear. Pictures your browser already cached before this update may still need that
+  second try once.
+
 ### Changed
 
 - When Winnow is connected to Sésame, the sign-in page now leads with « Sign in with Sésame », the same button

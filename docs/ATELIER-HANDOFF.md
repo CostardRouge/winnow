@@ -321,9 +321,11 @@ step: "send today's picks to Develop" from Claude, through the same route.
   (lowercase, port kept, no scheme), or a connected instance looks unknown.
 - **A frozen id may be trashed later**: Atelier gets a 404 for that frame and
   says "gone from Winnow", the rest open. The join cascades on purge.
-- **`Vary: Origin`** on the derivative routes is still Atelier's open item
-  (its `architecture.md`, 2026-09-21): hand-offs will make Atelier read many
-  more thumbnails Winnow's own pages cached first. Worth shipping with P1.
+- **`Vary: Origin`** on the derivative routes was Atelier's open item (its
+  `architecture.md`, 2026-09-21): hand-offs make Atelier read many more
+  thumbnails Winnow's own pages cached first. Not shipped with P1, and the
+  first real hand-off (582 media, 2026-11-29) filled Atelier's console with
+  CORS refusals; every API answer carries it since (`docs/memory/auth.md`).
 
 ## 10. The maintainer's calls — decided 2026-11-28, as proposed
 
