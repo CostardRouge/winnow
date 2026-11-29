@@ -72,9 +72,13 @@ test("a folder's name is the last segment of its path", () => {
   assert.equal(folderName("/nas/Sony/Organized/2025-03-14 Noosa/"), "2025-03-14 Noosa");
 });
 
-test("Develop takes videos as clips, and says what a clip takes", () => {
+test("Develop takes videos as clips, or Atelier asks when stills came too", () => {
   assert.deepEqual(toolFit("develop", 0, 1), { ok: true, note: "1 video joins as a clip: colour, look and crop." });
-  assert.deepEqual(toolFit("develop", 41, 7), { ok: true, note: "7 videos join as clips: colour, look and crop." });
+  assert.deepEqual(toolFit("develop", 0, 7), { ok: true, note: "7 videos join as clips: colour, look and crop." });
+  assert.deepEqual(toolFit("develop", 41, 7), {
+    ok: true,
+    note: "7 videos: clips on the roll, or a Studio project of their own — Atelier asks.",
+  });
   assert.deepEqual(toolFit("develop", 3, 0), { ok: true, note: null });
   assert.deepEqual(toolFit("studio", 0, 1), { ok: true, note: null });
 });

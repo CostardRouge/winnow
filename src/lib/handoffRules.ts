@@ -148,7 +148,7 @@ export function folderName(sourcePath: string): string {
 // is only what Winnow can see from the media's kinds.
 export type ToolFit = { ok: true; note: string | null } | { ok: false; why: string };
 
-export function toolFit(tool: HandoffTool, _photos: number, videos: number): ToolFit {
+export function toolFit(tool: HandoffTool, photos: number, videos: number): ToolFit {
   const plural = (n: number, one: string, many: string) => `${n.toLocaleString("en-GB")} ${n === 1 ? one : many}`;
   switch (tool) {
     // A Develop roll takes a video as a CLIP (Atelier's `isClipPicture`): the
@@ -156,11 +156,12 @@ export function toolFit(tool: HandoffTool, _photos: number, videos: number): Too
     // mask, a repair or a lens warp, which are passes over one still frame.
     // Said here, because "stays behind" was never true: Atelier puts every
     // medium of the hand-off on the roll.
+    // With stills beside them, Atelier asks where the videos go: clips on the
+    // roll (the default) or a Studio project of their own (its `landSplit`).
     case "develop":
-      return {
-        ok: true,
-        note: videos > 0 ? `${plural(videos, "video joins as a clip", "videos join as clips")}: colour, look and crop.` : null,
-      };
+      if (videos === 0) return { ok: true, note: null };
+      if (photos === 0) return { ok: true, note: `${plural(videos, "video joins as a clip", "videos join as clips")}: colour, look and crop.` };
+      return { ok: true, note: `${plural(videos, "video", "videos")}: clips on the roll, or a Studio project of their own — Atelier asks.` };
     case "studio":
     case "roadtrip":
     case "ask":
