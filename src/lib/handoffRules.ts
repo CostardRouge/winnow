@@ -10,8 +10,13 @@
 export const HANDOFF_TOOLS = ["develop", "studio", "roadtrip", "ask"] as const;
 export type HandoffTool = (typeof HANDOFF_TOOLS)[number];
 
-export const HANDOFF_SCOPES = ["asset", "selection"] as const;
+// What was handed off. The first two name their ids; the last three are a
+// whole session (all of it, its picks, its ♥), resolved by the server at the
+// click and frozen like the others (the brief's H6).
+export const HANDOFF_SCOPES = ["asset", "selection", "session", "picks", "favourites"] as const;
 export type HandoffScope = (typeof HANDOFF_SCOPES)[number];
+export const SESSION_SCOPES = ["session", "picks", "favourites"] as const;
+export type SessionScope = (typeof SESSION_SCOPES)[number];
 
 // The one client app today. A second one is a new value, not a new table.
 export const HANDOFF_APP = "atelier";
@@ -31,6 +36,10 @@ export function isHandoffTool(v: unknown): v is HandoffTool {
 
 export function isHandoffScope(v: unknown): v is HandoffScope {
   return typeof v === "string" && (HANDOFF_SCOPES as readonly string[]).includes(v);
+}
+
+export function isSessionScope(v: unknown): v is SessionScope {
+  return typeof v === "string" && (SESSION_SCOPES as readonly string[]).includes(v);
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

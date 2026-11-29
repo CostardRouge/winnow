@@ -17,6 +17,12 @@ were given after the fact to the history's turning points.
   checks what Winnow can know first: that Atelier may call this instance back, whether a finished edit can come back
   from your account, and which media have no proxy yet. The link names this instance and the hand-off, never a file
   or a folder. Offered once the instance sets `ATELIER_URL`; Atelier needs its own update to open these links.
+- Open a whole session in Atelier from its ⋯ menu — all of it, its picks or its ♥ — and add to a document already
+  started from that session ("Add to «Noosa edits»", with how many media it does not have yet) instead of starting a
+  new one.
+- An "In Atelier" band on a session lists what it became in Atelier: each document with how many media were sent and
+  how many finished edits came back, a link to open it, hand-offs not opened yet (which can be forgotten), and how
+  many documents other people made from it. The viewer lists the Atelier documents a frame is in.
 
 ### Fixed
 

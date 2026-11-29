@@ -20,6 +20,7 @@ import {
   type HandoffScope,
   type HandoffTarget,
   type HandoffTool,
+  type SessionScope,
   UNCLAIMED_TTL_DAYS,
   folderName,
 } from "./handoffRules";
@@ -42,6 +43,40 @@ async function liveAssets(ids: number[]): Promise<LiveAsset[]> {
   });
 }
 
+// A whole session's media for a session scope, in capture order — what the
+// session's grid shows, every file of it (a RAW+JPEG pair sends both: Develop
+// wants the RAW). Trashed media never travel.
+export async function sessionAssetIds(sessionId: number, scope: SessionScope): Promise<number[]> {
+  const join =
+    scope === "picks"
+      ? "JOIN ratings r ON r.asset_id = a.id AND r.verdict = 'pick'"
+      : scope === "favourites"
+        ? "JOIN favourites f ON f.asset_id = a.id"
+        : "";
+  const rows = await many<{ id: string | number }>(
+    `SELECT a.id FROM assets a ${join}
+      WHERE a.session_id = $1 AND a.deleted_at IS NULL
+      ORDER BY a.captured_at ASC NULLS LAST, a.id ASC`,
+    [sessionId],
+  );
+  return rows.map((r) => Number(r.id));
+}
+
+// How many media each session scope would send — the dialog's All · Picks · ♥.
+export async function sessionScopeCounts(sessionId: number): Promise<Record<SessionScope, number>> {
+  const r = await one<{ session: number; picks: number; favourites: number }>(
+    `SELECT count(*)::int AS session,
+            count(*) FILTER (WHERE r.verdict = 'pick')::int AS picks,
+            count(f.asset_id)::int AS favourites
+       FROM assets a
+       LEFT JOIN ratings r ON r.asset_id = a.id
+       LEFT JOIN favourites f ON f.asset_id = a.id
+      WHERE a.session_id = $1 AND a.deleted_at IS NULL`,
+    [sessionId],
+  );
+  return { session: r?.session ?? 0, picks: r?.picks ?? 0, favourites: r?.favourites ?? 0 };
+}
+
 // The one session the media all come from, or null when they span several.
 function soleSession(rows: LiveAsset[]): number | null {
   const ids = new Set(rows.map((r) => r.session_id));
@@ -59,7 +94,50 @@ export type HandoffPreview = {
   session: { id: number; name: string } | null;
   /** The last time Atelier claimed one of this account's hand-offs. */
   last_claimed_at: string | null;
+  /** Documents this account already started from this session, newest first:
+   * the dialog's "Add to «…»" (one row per Atelier document). */
+  continuable: Continuable[];
 };
+
+export type Continuable = {
+  /** The latest claimed hand-off of that document — what `continues` names. */
+  handoff_id: string;
+  target: HandoffTarget;
+  tool_hint: HandoffTool | null;
+  claimed_at: string;
+  /** Distinct media already sent to it. */
+  frames: number;
+  /** Of the media now asked, how many it does not have yet. */
+  new: number;
+};
+
+// One row per Atelier document this account started from the session, with
+// how many of `ids` it lacks.
+async function continuableFor(userId: number, sessionId: number, ids: number[]): Promise<Continuable[]> {
+  const rows = await many<Continuable & { frames: number; new: number }>(
+    `WITH mine AS (
+       SELECT h.id, h.target, h.tool_hint, h.claimed_at,
+              h.target->>'kind' AS tk, h.target->>'id' AS ti
+         FROM app_handoffs h
+        WHERE h.user_id = $1 AND h.app = $2 AND h.session_id = $3 AND h.claimed_at IS NOT NULL
+     ), docs AS (
+       SELECT DISTINCT ON (tk, ti) tk, ti, id AS handoff_id, target, tool_hint, claimed_at
+         FROM mine ORDER BY tk, ti, claimed_at DESC
+     ), sent AS (
+       SELECT m.tk, m.ti, ha.asset_id
+         FROM mine m JOIN app_handoff_assets ha ON ha.handoff_id = m.id
+        GROUP BY m.tk, m.ti, ha.asset_id
+     )
+     SELECT d.handoff_id, d.target, d.tool_hint, d.claimed_at,
+            (SELECT count(*)::int FROM sent s WHERE s.tk = d.tk AND s.ti = d.ti) AS frames,
+            (SELECT count(*)::int FROM unnest($4::bigint[]) AS a(id)
+              WHERE NOT EXISTS (SELECT 1 FROM sent s WHERE s.tk = d.tk AND s.ti = d.ti AND s.asset_id = a.id)) AS new
+       FROM docs d
+      ORDER BY d.claimed_at DESC`,
+    [userId, HANDOFF_APP, sessionId, ids],
+  );
+  return rows;
+}
 
 // What the dialog prints before anything is written.
 export async function previewHandoff(userId: number, ids: number[]): Promise<HandoffPreview> {
@@ -74,7 +152,10 @@ export async function previewHandoff(userId: number, ids: number[]): Promise<Han
       [userId, HANDOFF_APP],
     ),
   ]);
+  const continuable =
+    sessionId == null ? [] : await continuableFor(userId, sessionId, rows.map((r) => r.id));
   return {
+    continuable,
     count: rows.length,
     photos: rows.filter((r) => r.media_type === "photo").length,
     videos: rows.filter((r) => r.media_type === "video").length,
@@ -87,12 +168,26 @@ export async function previewHandoff(userId: number, ids: number[]): Promise<Han
 
 export type CreatedHandoff =
   | { status: "ok"; id: string; count: number; skipped: number }
-  | { status: "empty"; skipped: number };
+  | { status: "empty"; skipped: number }
+  | { status: "bad_continues" };
 
 export async function createHandoff(
   userId: number,
-  input: { assetIds: number[]; scope: HandoffScope; toolHint: HandoffTool | null },
+  input: {
+    assetIds: number[];
+    scope: HandoffScope;
+    toolHint: HandoffTool | null;
+    /** An earlier hand-off of this account, claimed, whose document this one continues. */
+    continues?: string | null;
+  },
 ): Promise<CreatedHandoff> {
+  if (input.continues) {
+    const prior = await one<{ id: string }>(
+      "SELECT id FROM app_handoffs WHERE id = $1 AND user_id = $2 AND claimed_at IS NOT NULL",
+      [input.continues, userId],
+    );
+    if (!prior) return { status: "bad_continues" };
+  }
   const rows = await liveAssets(input.assetIds);
   const skipped = input.assetIds.length - rows.length;
   if (rows.length === 0) return { status: "empty", skipped };
@@ -106,9 +201,9 @@ export async function createHandoff(
       [userId, UNCLAIMED_TTL_DAYS],
     );
     await c.query(
-      `INSERT INTO app_handoffs (id, app, user_id, session_id, scope, tool_hint)
-       VALUES ($1, $2, $3, $4, $5, $6)`,
-      [id, HANDOFF_APP, userId, soleSession(rows), input.scope, input.toolHint],
+      `INSERT INTO app_handoffs (id, app, user_id, session_id, scope, tool_hint, continues)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [id, HANDOFF_APP, userId, soleSession(rows), input.scope, input.toolHint, input.continues ?? null],
     );
     await c.query(
       `INSERT INTO app_handoff_assets (handoff_id, asset_id, position)
@@ -136,6 +231,9 @@ export type HandoffView = {
   created_at: string;
   claimed_at: string | null;
   target: HandoffTarget | null;
+  /** The document this hand-off adds to ("Add to «…»"), for Atelier to
+   * pre-select: the earlier hand-off and the pointer it was claimed with. */
+  continues: { id: string; target: HandoffTarget | null } | null;
   session: {
     id: number;
     name: string;
@@ -163,9 +261,13 @@ export async function getHandoff(userId: number, id: string): Promise<HandoffVie
     claimed_at: string | null;
     target: HandoffTarget | null;
     session_id: string | number | null;
+    continues: string | null;
+    continues_target: HandoffTarget | null;
   }>(
-    `SELECT id, app, scope, tool_hint, created_at, claimed_at, target, session_id
-       FROM app_handoffs WHERE id = $1 AND user_id = $2`,
+    `SELECT h.id, h.app, h.scope, h.tool_hint, h.created_at, h.claimed_at, h.target, h.session_id,
+            h.continues, c.target AS continues_target
+       FROM app_handoffs h LEFT JOIN app_handoffs c ON c.id = h.continues AND c.user_id = h.user_id
+      WHERE h.id = $1 AND h.user_id = $2`,
     [id, userId],
   );
   if (!h) return null;
@@ -194,6 +296,7 @@ export async function getHandoff(userId: number, id: string): Promise<HandoffVie
     created_at: h.created_at,
     claimed_at: h.claimed_at,
     target: h.target,
+    continues: h.continues ? { id: h.continues, target: h.continues_target } : null,
     session: session
       ? {
           id: Number(session.id),
@@ -226,4 +329,121 @@ export async function claimHandoff(
       RETURNING claimed_at`,
     [id, userId, JSON.stringify(target)],
   );
+}
+
+// Forget: the owner removes a hand-off (an unclaimed one, typically). The
+// Atelier document it became, if any, is Atelier's and stays.
+export async function forgetHandoff(userId: number, id: string): Promise<boolean> {
+  const r = await one<{ id: string }>("DELETE FROM app_handoffs WHERE id = $1 AND user_id = $2 RETURNING id", [
+    id,
+    userId,
+  ]);
+  return r != null;
+}
+
+// --- What a session and a frame remember (the brief §4.4) -------------------
+
+export type InAtelierDoc = {
+  /** The latest claimed hand-off of this document. */
+  handoff_id: string;
+  target: HandoffTarget;
+  tool_hint: HandoffTool | null;
+  first_sent_at: string;
+  last_claimed_at: string;
+  /** Distinct media sent to it from here. */
+  frames: number;
+  /** Finals that came back for those media (assets.original_asset_id). */
+  finals: number;
+};
+
+export type InAtelierPending = {
+  handoff_id: string;
+  tool_hint: HandoffTool | null;
+  created_at: string;
+  frames: number;
+};
+
+export type SessionInAtelier = {
+  docs: InAtelierDoc[];
+  /** Sent and not opened (yet) — dropped 30 days on. */
+  pending: InAtelierPending[];
+  /** Other accounts' documents, as a count per person, never a link: their
+   * Atelier documents live in their own bucket (the brief's H1). */
+  others: Array<{ name: string; docs: number }>;
+  /** Finals back for this session's media — lineage, whoever sent them. */
+  finals: number;
+};
+
+export async function sessionInAtelier(userId: number, sessionId: number): Promise<SessionInAtelier> {
+  const [docs, pending, others, back] = await Promise.all([
+    many<InAtelierDoc>(
+      `WITH mine AS (
+         SELECT h.id, h.target, h.tool_hint, h.created_at, h.claimed_at,
+                h.target->>'kind' AS tk, h.target->>'id' AS ti
+           FROM app_handoffs h
+          WHERE h.user_id = $1 AND h.app = $2 AND h.session_id = $3 AND h.claimed_at IS NOT NULL
+       ), latest AS (
+         SELECT DISTINCT ON (tk, ti) tk, ti, id AS handoff_id, target, tool_hint
+           FROM mine ORDER BY tk, ti, claimed_at DESC
+       ), sent AS (
+         SELECT m.tk, m.ti, ha.asset_id
+           FROM mine m JOIN app_handoff_assets ha ON ha.handoff_id = m.id
+          GROUP BY m.tk, m.ti, ha.asset_id
+       ), spans AS (
+         SELECT tk, ti, min(created_at) AS first_sent_at, max(claimed_at) AS last_claimed_at
+           FROM mine GROUP BY tk, ti
+       )
+       SELECT l.handoff_id, l.target, l.tool_hint, s.first_sent_at, s.last_claimed_at,
+              (SELECT count(*)::int FROM sent x WHERE x.tk = l.tk AND x.ti = l.ti) AS frames,
+              (SELECT count(*)::int FROM assets f
+                WHERE f.deleted_at IS NULL
+                  AND f.original_asset_id IN (SELECT x.asset_id FROM sent x WHERE x.tk = l.tk AND x.ti = l.ti)) AS finals
+         FROM latest l JOIN spans s ON s.tk = l.tk AND s.ti = l.ti
+        ORDER BY s.last_claimed_at DESC`,
+      [userId, HANDOFF_APP, sessionId],
+    ),
+    many<InAtelierPending>(
+      `SELECT h.id AS handoff_id, h.tool_hint, h.created_at, count(ha.asset_id)::int AS frames
+         FROM app_handoffs h LEFT JOIN app_handoff_assets ha ON ha.handoff_id = h.id
+        WHERE h.user_id = $1 AND h.app = $2 AND h.session_id = $3 AND h.claimed_at IS NULL
+          AND h.created_at >= now() - make_interval(days => $4)
+        GROUP BY h.id ORDER BY h.created_at DESC`,
+      [userId, HANDOFF_APP, sessionId, UNCLAIMED_TTL_DAYS],
+    ),
+    many<{ name: string; docs: number }>(
+      `SELECT COALESCE(NULLIF(u.display_name, ''), u.username) AS name,
+              count(DISTINCT (h.target->>'kind') || ':' || (h.target->>'id'))::int AS docs
+         FROM app_handoffs h JOIN users u ON u.id = h.user_id
+        WHERE h.app = $2 AND h.session_id = $3 AND h.user_id <> $1 AND h.claimed_at IS NOT NULL
+        GROUP BY 1 ORDER BY 2 DESC, 1`,
+      [userId, HANDOFF_APP, sessionId],
+    ),
+    // Counted once per final, whichever documents its source went to.
+    one<{ n: number }>(
+      `SELECT count(*)::int AS n FROM assets f JOIN assets src ON src.id = f.original_asset_id
+        WHERE src.session_id = $1 AND f.deleted_at IS NULL`,
+      [sessionId],
+    ),
+  ]);
+  return { docs, pending, others, finals: back?.n ?? 0 };
+}
+
+export type AssetInAtelier = {
+  /** The Atelier documents this frame was sent to, newest first. Its edits
+   * that came back are NOT here: the viewer already shows them (the Edit
+   * block of the info sheet), and a count is drawn once. */
+  docs: Array<{ handoff_id: string; target: HandoffTarget; tool_hint: HandoffTool | null; last_claimed_at: string }>;
+};
+
+export async function assetInAtelier(userId: number, assetId: number): Promise<AssetInAtelier> {
+  const docs = await many<AssetInAtelier["docs"][number]>(
+    `SELECT DISTINCT ON (h.target->>'kind', h.target->>'id')
+            h.id AS handoff_id, h.target, h.tool_hint, h.claimed_at AS last_claimed_at
+       FROM app_handoff_assets ha JOIN app_handoffs h ON h.id = ha.handoff_id
+      WHERE ha.asset_id = $2 AND h.user_id = $1 AND h.app = $3 AND h.claimed_at IS NOT NULL
+      ORDER BY h.target->>'kind', h.target->>'id', h.claimed_at DESC`,
+    [userId, assetId, HANDOFF_APP],
+  );
+  docs.sort((a, b) => (a.last_claimed_at < b.last_claimed_at ? 1 : -1));
+  return { docs };
 }

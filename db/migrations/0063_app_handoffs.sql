@@ -19,6 +19,9 @@
 -- roll or a trip is. Whether something was edited is answered by the finals
 -- that came back (assets.original_asset_id), never by a status kept here.
 --
+-- (Widened before it was applied anywhere — the P2 scopes and `continues` —
+-- so it stays one migration; docs/ATELIER-HANDOFF.md §11.)
+--
 -- Retention: a hand-off nobody claimed is dropped 30 days after it was made,
 -- by the next hand-off its owner creates (lib/handoffs.ts) — the import_links
 -- rule; a claimed one lives until its owner goes (CASCADE). A frame removed
@@ -29,8 +32,15 @@ CREATE TABLE IF NOT EXISTS app_handoffs (
   app         TEXT NOT NULL,
   user_id     BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   session_id  BIGINT REFERENCES sessions(id) ON DELETE SET NULL,
-  scope       TEXT NOT NULL CHECK (scope IN ('asset', 'selection')),
+  -- What the person handed off: one frame, a selection, or a whole session
+  -- (all of it, its picks, its ♥) — ids resolved and frozen at the click.
+  scope       TEXT NOT NULL
+              CHECK (scope IN ('asset', 'selection', 'session', 'picks', 'favourites')),
   tool_hint   TEXT,
+  -- "Add to «Noosa edits»": the earlier, claimed hand-off whose document this
+  -- one continues. Atelier pre-selects that document; deleting the earlier
+  -- row (Forget) only loses the suggestion.
+  continues   UUID REFERENCES app_handoffs(id) ON DELETE SET NULL,
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
   claimed_at  TIMESTAMPTZ,
   target      JSONB

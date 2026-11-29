@@ -10779,3 +10779,141 @@ html[data-theme="dark"] .btn-primary:hover {
     color: var(--color-reject);
   }
 }
+
+/* "Continue or start" in the hand-off dialog: the documents already started
+   from this session (P2), then "Start a new one". */
+@layer components {
+  .handoff-into {
+    @apply flex flex-col overflow-hidden rounded-[var(--radius)] border;
+    border-color: var(--color-border-strong);
+  }
+  .handoff-into-row {
+    @apply flex cursor-pointer items-center gap-3 border-b px-3 py-2;
+    min-height: var(--control-h-lg);
+    border-color: var(--color-border);
+  }
+  .handoff-into-row:last-child {
+    @apply border-b-0;
+  }
+  .handoff-into-row:has(input:checked) {
+    background: var(--color-surface);
+  }
+  .handoff-into-row.is-off {
+    @apply cursor-not-allowed opacity-60;
+  }
+  .handoff-into-row input {
+    @apply h-4 w-4 flex-none;
+    accent-color: var(--color-text);
+  }
+  .handoff-into-text {
+    @apply flex min-w-0 flex-1 flex-col gap-0.5;
+  }
+  .handoff-into-title {
+    @apply text-[14px] font-medium;
+    color: var(--color-text);
+  }
+  .handoff-into-meta {
+    @apply text-[12px];
+    color: var(--color-muted);
+  }
+  .handoff-into-new {
+    @apply flex-none text-[12px] font-medium;
+    color: var(--color-pick);
+  }
+}
+
+/* =========================================================================
+   "In Atelier" (InAtelier.tsx) — the band under a session's toolbar and the
+   viewer's line. docs/ATELIER-HANDOFF.md §4.4.
+   ========================================================================= */
+@layer components {
+  .inat-band {
+    @apply mx-4 mt-3 flex flex-col rounded-[var(--radius-lg)] border sm:mx-6;
+    border-color: var(--color-border);
+    background: var(--color-surface);
+  }
+  .inat-head {
+    @apply flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b px-4 py-3;
+    border-color: var(--color-border);
+  }
+  .inat-title {
+    @apply m-0 text-[15px] font-semibold;
+    font-family: var(--font-sans);
+    color: var(--color-text);
+  }
+  .inat-sum {
+    @apply text-[13px];
+    color: var(--color-muted);
+  }
+  .inat-rows {
+    @apply m-0 list-none p-0;
+  }
+  .inat-row {
+    @apply grid items-center gap-x-4 gap-y-1 border-b px-4 py-2.5;
+    grid-template-columns: minmax(0, 1fr) auto;
+    border-color: var(--color-border);
+  }
+  @media (min-width: 900px) {
+    .inat-row {
+      grid-template-columns: minmax(0, 1fr) 130px 130px auto;
+    }
+  }
+  .inat-row.is-pending .inat-name {
+    color: var(--color-muted);
+  }
+  .inat-main {
+    @apply flex min-w-0 flex-col gap-0.5;
+  }
+  .inat-name {
+    @apply truncate text-[14px] font-semibold;
+    color: var(--color-text);
+  }
+  .inat-meta,
+  .inat-num {
+    @apply text-[12px];
+    color: var(--color-muted);
+  }
+  .inat-num.is-back {
+    @apply font-semibold;
+    color: var(--color-pick);
+  }
+  .inat-acts {
+    @apply flex flex-wrap justify-end gap-2;
+  }
+  .inat-ext {
+    @apply inline-block h-3 w-3;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .inat-foot {
+    @apply m-0 px-4 py-2.5 text-[12px];
+    color: var(--color-muted);
+  }
+  .inat-error {
+    @apply mx-4 mt-3 text-[12px] sm:mx-6;
+    color: var(--color-reject);
+  }
+  /* The viewer's line sits on the dark info sheet. */
+  .inat-doc {
+    @apply mt-1.5 flex items-center gap-3 rounded-[var(--radius)] border px-3 py-2 no-underline;
+    min-height: var(--control-h-lg);
+    border-color: rgba(255, 255, 255, 0.12);
+    color: rgb(236, 231, 218);
+  }
+  .inat-doc:hover {
+    border-color: rgba(255, 255, 255, 0.3);
+  }
+  .inat-doc-text {
+    @apply flex min-w-0 flex-1 flex-col;
+  }
+  .inat-doc-name {
+    @apply truncate text-[13px] font-semibold;
+  }
+  .inat-doc-meta {
+    @apply text-[11px];
+    color: rgba(236, 231, 218, 0.6);
+  }
+}

@@ -35,6 +35,7 @@ import BulkActionBar from "@/app/BulkActionBar";
 import GeotagRecapModal from "@/app/GeotagRecapModal";
 import CaptureTimeModal from "@/app/CaptureTimeModal";
 import { useAtelierHandoff } from "@/app/useAtelierHandoff";
+import { InAtelierBand, InAtelierLine } from "@/app/InAtelier";
 import ClockSuggestionCards, { suggestionKey } from "@/app/ClockSuggestionCards";
 import {
   applyMoved,
@@ -1275,6 +1276,7 @@ export default function SessionGrid({
       onExportPicks={exportPicks}
       onGeotag={() => void openSessionGeotag()}
       onCorrectTime={() => void openSessionCaptureTime()}
+      onOpenInAtelier={atelier.openSession && (() => atelier.openSession?.(Number(id)))}
       onRestack={() => void restack()}
       onDelete={() => setConfirming(true)}
       onMessage={setNotice}
@@ -1437,6 +1439,10 @@ export default function SessionGrid({
           />
         </div>
       )}
+
+      {/* What this session became in Atelier (docs/ATELIER-HANDOFF.md §4.4):
+          nothing until a hand-off exists, nothing when Atelier is off. */}
+      <InAtelierBand sessionId={Number(id)} refreshKey={atelier.version} />
 
       <div className="session-body">
         {/* Phones: tap outside the drawer to dismiss it. */}
@@ -1697,7 +1703,12 @@ export default function SessionGrid({
             setMenu({ x: e.clientX, y: e.clientY, id: a.id, row: a });
           }}
           onCorrectTime={(assetId, mode) => setCaptureFlow({ ids: [assetId], mode })}
-          renderInfo={(a) => <SimilarStrip assetId={a.id} />}
+          renderInfo={(a) => (
+            <>
+              <SimilarStrip assetId={a.id} />
+              <InAtelierLine assetId={a.id} />
+            </>
+          )}
           renderActions={(a) => (
             <ViewerActions
               favourite={!!a.favourite}
@@ -1976,6 +1987,7 @@ function SessionHeadActions({
   onExportPicks,
   onGeotag,
   onCorrectTime,
+  onOpenInAtelier,
   onRestack,
   onDelete,
   onMessage,
@@ -1987,6 +1999,8 @@ function SessionHeadActions({
   onGeotag: () => void;
   /** Correct a wrong camera clock over the whole session. */
   onCorrectTime: () => void;
+  /** Hand the session (All, picks or ♥) to Atelier; undefined when off. */
+  onOpenInAtelier?: () => void;
   /** Re-cluster the session's burst piles with the current thresholds. */
   onRestack: () => void;
   onDelete: () => void;
@@ -2031,6 +2045,7 @@ function SessionHeadActions({
         onExportPicks={onExportPicks}
         onGeotag={onGeotag}
         onCorrectTime={onCorrectTime}
+        onOpenInAtelier={onOpenInAtelier}
         onRestack={cullable ? onRestack : undefined}
         onDelete={onDelete}
         download={{

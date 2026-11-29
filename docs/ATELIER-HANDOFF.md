@@ -1,8 +1,8 @@
 # Open in Atelier — handing media from Winnow to the editing half
 
-Brief, 2026-11-28. **H1–H7 are decided as proposed (§10) and Winnow's half of
-P1 is built (§11); Atelier's half — the `#/handoff` landing and the claim —
-is not, so a link opens on Atelier's home until it is.** It answers the open item both
+Brief, 2026-11-28. **H1–H7 are decided as proposed (§10); Winnow's halves of
+P1 and P2 are built (§11, §12); Atelier's half — the `#/handoff` landing and
+the claim — is not, so a link opens on Atelier's home until it is.** It answers the open item both
 repositories carry — Winnow's "which surfaces get *Edit in Atelier*"
 (Atelier's `docs/winnow-bridge.md` §10) and Atelier's "Winnow's entry points
 into Atelier are undesigned, deliberately" (its `docs/memory/architecture.md`,
@@ -260,12 +260,12 @@ to *send* people, the other who may *call*.
 | Route | Who | Does |
 | --- | --- | --- |
 | `GET /api/handoffs/status` | any signed-in role | is the verb offered (`ATELIER_URL`), Atelier's origin, is it in the CORS list, the role — built in P1 |
-| `POST /api/handoffs/preview` `{ asset_ids }` | any signed-in role | the dialog's What and Checks, nothing written — built in P1 |
-| `POST /api/handoffs` `{ asset_ids, scope, tool_hint }` | any signed-in role | freezes the ids, answers `{ id, count, skipped }`; the dialog builds the link — built in P1 |
+| `POST /api/handoffs/preview` `{ asset_ids }` or `{ session_id, scope }` | any signed-in role | the dialog's What and Checks, `scopes` (All · Picks · ♥) and `continuable`, nothing written — P1, P2 |
+| `POST /api/handoffs` `{ asset_ids, scope, tool_hint, continues? }` or `{ session_id, scope: session\|picks\|favourites, … }` | any signed-in role | freezes the ids (a session's resolved at the click), answers `{ id, count, skipped }`; the dialog builds the link — P1, session form and `continues` P2 |
 | `GET /api/handoffs/:id` | owner | §4.2 — built in P1 |
 | `POST /api/handoffs/:id/claim` | owner (cookie or token) | stores `target`, sets `claimed_at` — built in P1 |
-| `GET /api/handoffs?session_id=` / `?asset_id=` | owner | the §4.4 band, with `finals_back` |
-| `DELETE /api/handoffs/:id` | owner | *Forget* |
+| `GET /api/handoffs?session_id=` / `?asset_id=` | the caller's rows, others' as a count | the §4.4 band and the viewer's line — built in P2 |
+| `DELETE /api/handoffs/:id` | owner | *Forget* — built in P2 |
 
 Writes require `Content-Type: application/json`, like the document bucket,
 so the forced preflight (only an allowlisted origin passes) stands in for the
@@ -378,3 +378,36 @@ decision, not a question.
   (Develop, then a video) left the dialog with a greyed choice and a dead
   button; the dialog now falls to the first tool that fits, without forgetting
   the remembered one.
+
+## 12. What P2 built (2026-11-29), and where it differs
+
+- **`0063` was widened in place**, not followed by a `0064`: it had been
+  applied nowhere but a scratch database (`main` never carried it), so the
+  P2 scopes (`session`, `picks`, `favourites`) and `continues` live in the one
+  migration. Had it merged first, this would have been a new number.
+- **A session's ⋯ → Open in Atelier…** opens the same dialog on the whole
+  session, with All · Picks · ♥ (the shared `OptionPicker`) counted by the
+  server; the ids are resolved and frozen at the click, every file of the
+  session in capture order (a RAW+JPEG pair sends both — Develop wants the
+  RAW), never the Trash.
+- **Continue or start**: the documents this account already started from the
+  session, one row per Atelier document, newest first, each with what it has
+  and how many of the chosen media it lacks ("+4 new", "nothing new"). The
+  latest is pre-selected when its tool fits these media, and its tool comes
+  with it; choosing another tool falls back to "Start a new one" (a roll is not
+  continued in Studio). The primary button then says it: *Add to «Noosa
+  edits» in Develop ↗*.
+- **The band** (`app/InAtelier.tsx`) sits under the session's toolbar and is
+  absent until there is something to say. One row per document (two claims of
+  one roll are one row, frames counted distinct), each pending hand-off with
+  *Forget* and *Open again*, other accounts as "1 document by Marie, kept in
+  their own Atelier" (H1), and the footnote H2 asked for. Its "finals back" is
+  the session's LINEAGE — every final whose `original_asset_id` is one of its
+  media, whoever sent it — counted once.
+- **The viewer's line lists documents only.** The mockup drew the finals
+  back under it; the info sheet already has an Edit block (original ↔ edit),
+  so the line would have drawn the same count twice — found in the browser,
+  and dropped.
+- **A hand-off continuing a document stays "Sent, not opened yet" until
+  Atelier claims it**: Winnow does not assume Atelier opened it.
+

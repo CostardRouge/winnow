@@ -29,6 +29,7 @@ import BulkActionBar from "../BulkActionBar";
 import GeotagRecapModal from "../GeotagRecapModal";
 import CaptureTimeModal from "../CaptureTimeModal";
 import { useAtelierHandoff } from "../useAtelierHandoff";
+import { InAtelierLine } from "../InAtelier";
 import { applyMoved, type CorrectionMode } from "@/lib/captureCorrectionTypes";
 import DevicePickerModal, {
   applyDeviceChange,
@@ -1475,6 +1476,7 @@ export default function GalleryShell({
                 </div>
               )}
               <SimilarStrip assetId={it.id} />
+              <InAtelierLine assetId={it.id} />
             </>
           )}
           renderActions={

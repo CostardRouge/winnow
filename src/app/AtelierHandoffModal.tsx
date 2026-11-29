@@ -19,17 +19,20 @@
 // else (lib/handoffRules.ts `handoffUrl`).
 import { useEffect, useRef, useState } from "react";
 import { Spinner } from "./ui";
+import { OptionPicker } from "./OptionPicker";
 import { useOverlayDismiss } from "./useOverlayDismiss";
 import { fetchJson } from "@/lib/fetchJson";
 import {
   HANDOFF_TOOLS,
   type HandoffScope,
+  type HandoffTarget,
   type HandoffTool,
+  type SessionScope,
   handoffUrl,
   isHandoffTool,
   toolFit,
 } from "@/lib/handoffRules";
-import { formatDateTime } from "@/lib/format";
+import { formatRelativeTime } from "@/lib/format";
 
 export type AtelierStatus = {
   enabled: boolean;
@@ -50,7 +53,27 @@ type Preview = {
   last_claimed_at: string | null;
   asked: number;
   max: number;
+  /** For a session: how many media each scope would send. */
+  scopes: Record<SessionScope, number> | null;
+  /** Documents this account already started from this session. */
+  continuable: Array<{
+    handoff_id: string;
+    target: HandoffTarget;
+    tool_hint: HandoffTool | null;
+    claimed_at: string;
+    frames: number;
+    new: number;
+  }>;
 };
+
+/** What the dialog was opened on: ids the page holds, or a whole session
+ * (resolved by the server, so a paged grid need not hold every id). */
+export type HandoffSource =
+  | { kind: "ids"; ids: number[]; scope: HandoffScope }
+  | { kind: "session"; sessionId: number };
+
+const SCOPE_LABEL: Record<SessionScope, string> = { session: "All", picks: "Picks", favourites: "♥" };
+const shortTitle = (t: string) => (t.length > 28 ? `${t.slice(0, 27)}…` : t);
 
 const TOOLS: Record<HandoffTool, { label: string; blurb: string; button: string }> = {
   develop: { label: "Develop", blurb: "Photos and RAW, developed one by one.", button: "Open in Develop" },
@@ -105,16 +128,20 @@ function UnknownIcon() {
 }
 
 export default function AtelierHandoffModal({
-  ids,
-  scope,
+  source,
   status,
   onClose,
+  onSent,
 }: {
-  ids: number[];
-  scope: HandoffScope;
+  source: HandoffSource;
   status: AtelierStatus;
   onClose: () => void;
+  /** After a hand-off was written (the host's band re-reads). */
+  onSent?: () => void;
 }) {
+  const [sessionScope, setSessionScope] = useState<SessionScope>("session");
+  // "new", or the hand-off whose document this one continues.
+  const [continueId, setContinueId] = useState<string>("new");
   const [preview, setPreview] = useState<Preview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tool, setTool] = useState<HandoffTool>(rememberedTool);
@@ -128,22 +155,39 @@ export default function AtelierHandoffModal({
 
   useEffect(() => {
     dialog.current?.focus();
+  }, []);
+
+  // What the body names: the ids the page holds, or a session's scope.
+  const named =
+    source.kind === "ids"
+      ? { asset_ids: source.ids, scope: source.scope }
+      : { session_id: source.sessionId, scope: sessionScope };
+  const namedKey = JSON.stringify(named);
+
+  useEffect(() => {
     let live = true;
+    setError(null);
     fetchJson<Preview>("/api/handoffs/preview", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ asset_ids: ids }),
+      body: namedKey,
     })
       .then((p) => {
         if (!live) return;
         setPreview(p);
+        const fits = (t: HandoffTool) => toolFit(t, p.photos, p.videos).ok;
+        // The latest document started from here is the likely target
+        // ("Add to «…»"); its tool comes with it when it fits these media.
+        const latest = p.continuable[0];
+        if (latest && latest.tool_hint && fits(latest.tool_hint)) {
+          setContinueId(latest.handoff_id);
+          setTool(latest.tool_hint);
+          return;
+        }
+        setContinueId("new");
         // The remembered tool may not take these media (Develop and a video):
         // fall to the first one that does, without forgetting the choice.
-        setTool((cur) =>
-          toolFit(cur, p.photos, p.videos).ok
-            ? cur
-            : (HANDOFF_TOOLS.find((t) => toolFit(t, p.photos, p.videos).ok) ?? cur),
-        );
+        setTool((cur) => (fits(cur) ? cur : (HANDOFF_TOOLS.find(fits) ?? cur)));
       })
       .catch((e: Error) => {
         if (live) setError(e.message);
@@ -151,7 +195,7 @@ export default function AtelierHandoffModal({
     return () => {
       live = false;
     };
-  }, [ids]);
+  }, [namedKey]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -169,8 +213,12 @@ export default function AtelierHandoffModal({
   const blocked = !status.cors_allowed || tooMany || (preview != null && preview.count === 0);
   const canOpen = preview != null && !blocked && fit?.ok === true && !busy && status.atelier_url != null;
 
+  const continuing = preview?.continuable.find((c) => c.handoff_id === continueId) ?? null;
+
   const pick = (t: HandoffTool) => {
     setTool(t);
+    // Another tool is another document: a roll is not continued in Studio.
+    if (continuing && continuing.tool_hint !== t) setContinueId("new");
     try {
       localStorage.setItem(TOOL_KEY, t);
     } catch {
@@ -190,8 +238,9 @@ export default function AtelierHandoffModal({
       const r = await fetchJson<{ id: string; count: number; skipped: number }>("/api/handoffs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ asset_ids: ids, scope, tool_hint: tool }),
+        body: JSON.stringify({ ...named, tool_hint: tool, continues: continuing?.handoff_id ?? null }),
       });
+      onSent?.();
       const url = handoffUrl(status.atelier_url, window.location.host, r.id);
       if (tab) {
         tab.location.href = url;
@@ -210,7 +259,13 @@ export default function AtelierHandoffModal({
   // The count is drawn once, under What (docs/UI-REVIEW.md): the lede says
   // where the media come from, not how many.
   const what =
-    scope === "asset" ? (preview?.videos ? "A video from the viewer" : "A frame from the viewer") : "The selection";
+    source.kind === "session"
+      ? "The session"
+      : source.kind === "ids" && source.scope === "asset"
+        ? preview?.videos
+          ? "A video from the viewer"
+          : "A frame from the viewer"
+        : "The selection";
 
   return (
     <div className="modal-backdrop" {...dismiss}>
@@ -229,18 +284,26 @@ export default function AtelierHandoffModal({
           Open in Atelier
         </h3>
         <p className="handoff-lede">
-          {what}
-          {preview?.session && (
+          {source.kind === "session" ? (
             <>
-              {" "}
-              · from the session <b>{preview.session.name}</b>
+              The session <b>{preview?.session?.name ?? ""}</b>
+            </>
+          ) : (
+            <>
+              {what}
+              {preview?.session && (
+                <>
+                  {" "}
+                  · from the session <b>{preview.session.name}</b>
+                </>
+              )}
             </>
           )}
         </p>
 
         {!preview && !error && (
           <div className="handoff-loading">
-            <Spinner sm /> Reading the selection…
+            <Spinner sm /> Reading {source.kind === "session" ? "the session" : "the selection"}…
           </div>
         )}
 
@@ -248,6 +311,18 @@ export default function AtelierHandoffModal({
           <>
             <section className="handoff-section">
               <span className="handoff-label">What</span>
+              {preview.scopes && (
+                <OptionPicker
+                  ariaLabel="Which media of the session"
+                  value={sessionScope}
+                  onChange={setSessionScope}
+                  options={(Object.keys(SCOPE_LABEL) as SessionScope[]).map((k) => ({
+                    key: k,
+                    label: SCOPE_LABEL[k],
+                    count: preview.scopes?.[k] ?? 0,
+                  }))}
+                />
+              )}
               <p className="handoff-text">
                 {preview.photos > 0 && preview.videos > 0 ? (
                   <>
@@ -288,6 +363,50 @@ export default function AtelierHandoffModal({
                 })}
               </div>
             </fieldset>
+
+            {preview.continuable.length > 0 && (
+              <fieldset className="handoff-section">
+                <legend className="handoff-label">Continue or start</legend>
+                <div className="handoff-into">
+                  {preview.continuable.map((c) => {
+                    const fits = c.tool_hint == null || toolFit(c.tool_hint, preview.photos, preview.videos).ok;
+                    return (
+                      <label key={c.handoff_id} className={`handoff-into-row${fits ? "" : " is-off"}`}>
+                        <input
+                          type="radio"
+                          name="handoff-into"
+                          checked={continueId === c.handoff_id}
+                          disabled={!fits}
+                          onChange={() => {
+                            setContinueId(c.handoff_id);
+                            if (c.tool_hint) setTool(c.tool_hint);
+                          }}
+                        />
+                        <span className="handoff-into-text">
+                          <span className="handoff-into-title">Add to «{c.target.title}»</span>
+                          <span className="handoff-into-meta">
+                            {c.tool_hint ? TOOLS[c.tool_hint].label : c.target.kind} · last opened{" "}
+                            {formatRelativeTime(c.claimed_at)} · {plural(c.frames, "medium", "media")} sent
+                          </span>
+                        </span>
+                        <span className="handoff-into-new">
+                          {c.new > 0 ? `+${n(c.new)} new` : "nothing new"}
+                        </span>
+                      </label>
+                    );
+                  })}
+                  <label className="handoff-into-row">
+                    <input
+                      type="radio"
+                      name="handoff-into"
+                      checked={continueId === "new"}
+                      onChange={() => setContinueId("new")}
+                    />
+                    <span className="handoff-into-title">Start a new one</span>
+                  </label>
+                </div>
+              </fieldset>
+            )}
 
             <section className="handoff-section">
               <span className="handoff-label">Checks</span>
@@ -355,7 +474,7 @@ export default function AtelierHandoffModal({
                   <UnknownIcon />
                   <span>
                     {preview.last_claimed_at
-                      ? `Atelier last answered for your account on ${formatDateTime(preview.last_claimed_at)}.`
+                      ? `Atelier last answered for your account ${formatRelativeTime(preview.last_claimed_at)}.`
                       : "Atelier has never answered for your account; the first time, it asks you to allow this instance."}{" "}
                     Whether <i>this browser</i> is connected, Atelier checks when it opens.
                   </span>
@@ -386,7 +505,10 @@ export default function AtelierHandoffModal({
           </button>
           <button type="button" className="btn btn-primary" onClick={openInAtelier} disabled={!canOpen}>
             {busy ? <Spinner sm /> : null}
-            {TOOLS[tool].button} ↗
+            {continuing
+              ? `Add to «${shortTitle(continuing.target.title)}» in ${TOOLS[tool].label}`
+              : TOOLS[tool].button}{" "}
+            ↗
           </button>
         </div>
       </div>

@@ -136,3 +136,98 @@ test("an unclaimed hand-off is dropped 30 days on, by its owner's next one", { s
   assert.equal(await h.getHandoff(me, old.id), null);
   assert.ok(await h.getHandoff(me, kept.id), "a claimed hand-off stays");
 });
+
+test("a session scope sends all, its picks or its ♥, in capture order, never the Trash", { skip: skipWithoutDb }, async () => {
+  const sid = Number((await db.one<{ id: number }>(
+    "INSERT INTO sessions (root_id, name, source_path) VALUES ($1, 'Scopes', '/handoff-test/Sony/Scopes') RETURNING id",
+    [rootId],
+  ))!.id);
+  const late = await asset(sid, "Z.ARW", "photo");
+  const early = await asset(sid, "Y.ARW", "photo");
+  const trashed = await asset(sid, "X.ARW", "photo");
+  await db.q("UPDATE assets SET captured_at = '2025-03-14T08:00:00Z' WHERE id = $1", [late]);
+  await db.q("UPDATE assets SET captured_at = '2025-03-14T06:00:00Z' WHERE id = $1", [early]);
+  await db.q("UPDATE assets SET deleted_at = now() WHERE id = $1", [trashed]);
+  await db.q("INSERT INTO ratings (asset_id, verdict) VALUES ($1, 'pick')", [late]);
+  await db.q("INSERT INTO favourites (asset_id) VALUES ($1)", [early]);
+  assert.deepEqual(await h.sessionAssetIds(sid, "session"), [early, late]);
+  assert.deepEqual(await h.sessionAssetIds(sid, "picks"), [late]);
+  assert.deepEqual(await h.sessionAssetIds(sid, "favourites"), [early]);
+  assert.deepEqual(await h.sessionScopeCounts(sid), { session: 2, picks: 1, favourites: 1 });
+});
+
+test("Continue: a document already started is offered, with what it lacks, and named by the next hand-off", { skip: skipWithoutDb }, async () => {
+  const sid = Number((await db.one<{ id: number }>(
+    "INSERT INTO sessions (root_id, name, source_path) VALUES ($1, 'Continue', '/handoff-test/Sony/Continue') RETURNING id",
+    [rootId],
+  ))!.id);
+  const a1 = await asset(sid, "C1.ARW", "photo");
+  const a2 = await asset(sid, "C2.ARW", "photo");
+  const a3 = await asset(sid, "C3.ARW", "photo");
+  const first = await h.createHandoff(me, { assetIds: [a1, a2], scope: "selection", toolHint: "develop" });
+  assert.equal(first.status, "ok");
+  if (first.status !== "ok") return;
+  // Not claimed yet: nothing to continue, and it cannot be named.
+  assert.deepEqual((await h.previewHandoff(me, [a1, a2, a3])).continuable, []);
+  assert.deepEqual(
+    await h.createHandoff(me, { assetIds: [a3], scope: "asset", toolHint: null, continues: first.id }),
+    { status: "bad_continues" },
+  );
+  const target = { kind: "roll", id: "cont-1", title: "Continue edits", route: "/develop/cont-1" };
+  await h.claimHandoff(me, first.id, target);
+  const [c] = (await h.previewHandoff(me, [a1, a2, a3])).continuable;
+  assert.equal(c.handoff_id, first.id);
+  assert.deepEqual(c.target, target);
+  assert.equal(c.frames, 2);
+  assert.equal(c.new, 1);
+  // Another account cannot continue it, nor see it offered.
+  assert.deepEqual(await h.createHandoff(other, { assetIds: [a3], scope: "asset", toolHint: null, continues: first.id }), {
+    status: "bad_continues",
+  });
+  assert.deepEqual((await h.previewHandoff(other, [a1, a2, a3])).continuable, []);
+  const second = await h.createHandoff(me, { assetIds: [a3], scope: "asset", toolHint: "develop", continues: first.id });
+  assert.equal(second.status, "ok");
+  if (second.status !== "ok") return;
+  assert.deepEqual((await h.getHandoff(me, second.id))?.continues, { id: first.id, target });
+});
+
+test("a session remembers one row per document, what is pending, finals back and others as a count", { skip: skipWithoutDb }, async () => {
+  const sid = Number((await db.one<{ id: number }>(
+    "INSERT INTO sessions (root_id, name, source_path) VALUES ($1, 'Band', '/handoff-test/Sony/Band') RETURNING id",
+    [rootId],
+  ))!.id);
+  const a1 = await asset(sid, "B1.ARW", "photo");
+  const a2 = await asset(sid, "B2.ARW", "photo");
+  const a3 = await asset(sid, "B3.MP4", "video");
+  const target = { kind: "roll", id: "band-1", title: "Band edits", route: "/develop/band-1" };
+  const h1 = await h.createHandoff(me, { assetIds: [a1, a2], scope: "selection", toolHint: "develop" });
+  const h2 = await h.createHandoff(me, { assetIds: [a2, a3], scope: "selection", toolHint: "develop" });
+  const pending = await h.createHandoff(me, { assetIds: [a3], scope: "asset", toolHint: "studio" });
+  const theirs = await h.createHandoff(other, { assetIds: [a1], scope: "asset", toolHint: "develop" });
+  assert.ok(h1.status === "ok" && h2.status === "ok" && pending.status === "ok" && theirs.status === "ok");
+  if (h1.status !== "ok" || h2.status !== "ok" || pending.status !== "ok" || theirs.status !== "ok") return;
+  await h.claimHandoff(me, h1.id, target);
+  await h.claimHandoff(me, h2.id, { ...target, title: "Band edits, renamed" });
+  await h.claimHandoff(other, theirs.id, { kind: "roll", id: "theirs", title: "Theirs", route: "/develop/theirs" });
+  // A final came back for a1 (Atelier's send-back sets original_asset_id).
+  const fin = await asset(sid, "B1-edit.jpg", "photo");
+  await db.q("UPDATE assets SET original_asset_id = $1 WHERE id = $2", [a1, fin]);
+
+  const band = await h.sessionInAtelier(me, sid);
+  assert.equal(band.docs.length, 1, "two claims of one document are one row");
+  assert.equal(band.docs[0].target.title, "Band edits, renamed");
+  assert.equal(band.docs[0].frames, 3);
+  assert.equal(band.docs[0].finals, 1);
+  assert.deepEqual(band.pending.map((p) => p.handoff_id), [pending.id]);
+  assert.deepEqual(band.others, [{ name: "handoff-other", docs: 1 }]);
+  assert.equal(band.finals, 1);
+
+  const line = await h.assetInAtelier(me, a1);
+  assert.deepEqual(line.docs.map((d) => d.target.id), ["band-1"]);
+  assert.deepEqual((await h.assetInAtelier(other, a2)).docs, [], "only the caller's documents");
+
+  // Forget the pending one: gone for its owner, refused to anyone else.
+  assert.equal(await h.forgetHandoff(other, pending.id), false);
+  assert.equal(await h.forgetHandoff(me, pending.id), true);
+  assert.deepEqual((await h.sessionInAtelier(me, sid)).pending, []);
+});
