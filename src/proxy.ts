@@ -48,6 +48,7 @@ import {
   tokenMayReach,
 } from "@/lib/authz";
 import {
+  apiResponseHeaders,
   corsPreflightHeaders,
   corsResponseHeaders,
   isAllowedOrigin,
@@ -91,8 +92,11 @@ export default async function proxy(req: NextRequest) {
       ),
     });
   }
+  // Every API answer varies on Origin, granted or not (`apiResponseHeaders`
+  // says why the ungranted case matters most: a derivative cached from
+  // Winnow's own page would otherwise fail Atelier's request for a year).
   const withCors = (res: NextResponse) => {
-    if (cors) for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);
+    if (isApi) for (const [k, v] of Object.entries(apiResponseHeaders(cors ? origin : null))) res.headers.set(k, v);
     return res;
   };
 

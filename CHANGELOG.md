@@ -9,8 +9,19 @@ were given after the fact to the history's turning points.
 
 ## [Unreleased]
 
+### Fixed
+
+- Atelier no longer refuses Winnow's thumbnails after you browsed the same folder here: opening a hand-off of a
+  folder you had just looked at filled Atelier's console with « blocked by CORS policy » for every thumbnail, and its
+  previews took a second try to appear. Pictures your browser already cached before this update may still need that
+  second try once.
+
 ### Changed
 
+- Open in Atelier: Develop now takes videos too, and the dialog says how — « 7 videos join as clips: colour, look and
+  crop » — instead of claiming they stay behind (Atelier already put them on the roll). A selection of videos alone
+  can go to Develop. When photos and videos go together, Atelier now asks whether the videos join the roll as clips or
+  get a Studio project of their own, and the folder's *In Atelier* list then shows both.
 - When Winnow is connected to Sésame, the sign-in page now leads with « Sign in with Sésame », the same button
   every app of the house shows (Sésame's ink plate with its arch; paper in the dark theme). The username and password
   stay below it as « another way in », for the day Sésame is down; an instance without Sésame shows the password

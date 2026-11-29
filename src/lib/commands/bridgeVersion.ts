@@ -24,7 +24,7 @@
 export const BRIDGE_VERSION = 3;
 
 /** SHA-256 of every source file bundled into the bridge but this one, sorted by path, line endings normalised. */
-export const BRIDGE_SOURCE_HASH = "637e7dbcd9992dec6f3654004d7593f4e4efa6d7ee1e940eb3cf666c4a091e81";
+export const BRIDGE_SOURCE_HASH = "556543bb4955aa3dd93bb3a474e73566dfda420c7576b4072f35028063548dc8";
 
 /** What each version changed, newest first — drawn on Users › Agents. */
 export const BRIDGE_CHANGES: readonly { version: number; date: string; changes: readonly string[] }[] = [
