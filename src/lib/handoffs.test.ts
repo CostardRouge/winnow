@@ -286,3 +286,17 @@ test("a document Atelier registers is one row that grows, and shows on every ses
     skipped: 1,
   });
 });
+
+test("each frame carries its local capture day, what a trip's day is", { skip: skipWithoutDb }, async () => {
+  const dated = await asset(sessionId, "DAY.ARW", "photo");
+  // 21:00 UTC is the next morning in Queensland (+10): the day is the LOCAL one.
+  await db.q(
+    "UPDATE assets SET captured_at = '2025-03-13T21:00:00Z', capture_offset_min = 600, capture_offset_source = 'gps' WHERE id = $1",
+    [dated],
+  );
+  const r = await h.createHandoff(me, { assetIds: [dated], scope: "asset", toolHint: "roadtrip" });
+  assert.equal(r.status, "ok");
+  if (r.status !== "ok") return;
+  const view = await h.getHandoff(me, r.id);
+  assert.equal(view?.assets[0].capture_date, "2025-03-14");
+});

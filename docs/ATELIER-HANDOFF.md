@@ -150,7 +150,8 @@ needs to build its document — Winnow's nouns only:
   "session": { "id": 812, "name": "Noosa", "folder": "2025-03-14 Noosa",
                "captured_from": "…", "captured_to": "…", "path": "…" },
   "counts": { "photo": 41, "raw": 41, "video": 7 },
-  "assets": [ { "id": 123, "kind": "photo", "captured_at": "…", "has_proxy": true }, … ],
+  "assets": [ { "id": 123, "media_type": "photo", "filename": "…", "captured_at": "…",
+                "capture_date": "2025-03-14", "ready": true }, … ],
   "target": null }
 ```
 

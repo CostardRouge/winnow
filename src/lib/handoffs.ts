@@ -224,6 +224,9 @@ export type HandoffAsset = {
   media_type: "photo" | "video";
   filename: string;
   captured_at: string | null;
+  /** The capture's LOCAL day, `YYYY-MM-DD` (migration 0046's offset): what a
+   * trip's day is — a morning in Queensland is the day before in UTC. */
+  capture_date: string | null;
   /** Thumbnail and proxy ready (`/api/assets/:id/thumb|proxy`). */
   ready: boolean;
 };
@@ -278,7 +281,9 @@ export async function getHandoff(userId: number, id: string): Promise<HandoffVie
   if (!h) return null;
   const [rows, total, session] = await Promise.all([
     many<HandoffAsset & { id: string | number }>(
-      `SELECT a.id, a.media_type, a.filename, a.captured_at, (a.derivative_status = 'ready') AS ready
+      `SELECT a.id, a.media_type, a.filename, a.captured_at,
+              to_char(a.capture_date, 'YYYY-MM-DD') AS capture_date,
+              (a.derivative_status = 'ready') AS ready
          FROM app_handoff_assets ha JOIN assets a ON a.id = ha.asset_id
         WHERE ha.handoff_id = $1 AND a.deleted_at IS NULL
         ORDER BY ha.position`,
