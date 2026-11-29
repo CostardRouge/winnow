@@ -8,7 +8,7 @@ import { imageSize } from "./imageSize";
 
 type Call = { method: string; path: string; body?: unknown };
 
-function fakeClient(opts: { role?: string; via?: string; timeline?: boolean; bytes?: Uint8Array; asset?: object; search?: object; rejected?: number[]; peopleOff?: boolean } = {}) {
+function fakeClient(opts: { role?: string; via?: string; timeline?: boolean; bytes?: Uint8Array; asset?: object; search?: object; rejected?: number[]; peopleOff?: boolean; atelier?: boolean } = {}) {
   const calls: Call[] = [];
   const client: WinnowClient = {
     base: "https://winnow.test",
@@ -38,6 +38,10 @@ function fakeClient(opts: { role?: string; via?: string; timeline?: boolean; byt
           { id: 3, name: "Hidden", hidden: true, asset_count: 4, incoming_asset_count: 4, gallery_asset_count: 0 },
         ] } as never;
       if (path.startsWith("/api/search")) return (opts.search ?? { items: [{ ...ROW, distance: 0.21234 }], enabled: true, indexed: 10 }) as never;
+      if (path === "/api/handoffs/status")
+        return { enabled: opts.atelier !== false, atelier_url: opts.atelier === false ? null : "https://atelier.test", cors_allowed: true } as never;
+      if (path === "/api/handoffs" && method === "POST")
+        return { id: "0b8c8f9e-2a1d-4c3e-9f6a-1b2c3d4e5f60", count: 3, skipped: 0 } as never;
       return {} as never;
     },
     async bytes(path) {
@@ -412,4 +416,33 @@ test("people.get, people.suggestions and assets.faces summarise their routes", a
   const f = (await reg.execute("assets.faces", { id: 7 })) as { faces: { name: string; box: number[] }[] };
   assert.deepEqual(f.faces[0].box, [1, 2, 3, 4]);
   assert.equal(f.faces[0].name, "Vanessa");
+});
+
+test("atelier.handoff writes a hand-off and answers the link the person opens", async () => {
+  const { reg, calls } = fakeClient({ role: "viewer" });
+  const r = (await reg.execute("atelier.handoff", { folder: 3, scope: "picks", tool: "develop" })) as {
+    link: string;
+    count: number;
+  };
+  assert.deepEqual(calls.find((c) => c.path === "/api/handoffs")?.body, {
+    session_id: 3,
+    scope: "picks",
+    tool_hint: "develop",
+  });
+  assert.equal(r.link, "https://atelier.test/#/handoff?source=winnow.test&id=0b8c8f9e-2a1d-4c3e-9f6a-1b2c3d4e5f60");
+  assert.equal(r.count, 3);
+  // ids, one of them: an `asset` hand-off; neither or both: refused.
+  await reg.execute("atelier.handoff", { ids: [7] });
+  assert.deepEqual(calls.filter((c) => c.path === "/api/handoffs").at(-1)?.body, {
+    asset_ids: [7],
+    scope: "asset",
+    tool_hint: "ask",
+  });
+  assert.match((await failure(reg.execute("atelier.handoff", {})))!, /^invalid: give either ids or folder/);
+  assert.match((await failure(reg.execute("atelier.handoff", { ids: [7], folder: 3 })))!, /^invalid/);
+});
+
+test("atelier.handoff is unavailable on an instance with no Atelier", async () => {
+  const { reg } = fakeClient({ atelier: false });
+  assert.match((await failure(reg.execute("atelier.handoff", { ids: [7] })))!, /^unavailable: Atelier is not set up/);
 });

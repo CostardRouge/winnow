@@ -10917,3 +10917,40 @@ html[data-theme="dark"] .btn-primary:hover {
     color: rgba(236, 231, 218, 0.6);
   }
 }
+
+/* A calendar day's "Open in Atelier…": a corner button beside the cell (a
+   button cannot sit inside the cell's own button), shown on hover and on
+   keyboard focus. Touch screens drill into the day and select instead. */
+@layer components {
+  .cal-cell {
+    @apply relative flex min-h-0;
+  }
+  .cal-cell > .cal-day {
+    @apply w-full flex-1;
+  }
+  .cal-atelier {
+    @apply absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full border-0 opacity-0;
+    z-index: 2;
+    background: rgba(16, 15, 13, 0.72);
+    color: #fff;
+    cursor: pointer;
+    transition: opacity 120ms ease;
+  }
+  .cal-atelier svg {
+    @apply h-3 w-3;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .cal-cell:hover .cal-atelier,
+  .cal-atelier:focus-visible {
+    opacity: 1;
+  }
+  @media (hover: none) {
+    .cal-atelier {
+      display: none;
+    }
+  }
+}

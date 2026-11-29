@@ -231,3 +231,58 @@ test("a session remembers one row per document, what is pending, finals back and
   assert.equal(await h.forgetHandoff(me, pending.id), true);
   assert.deepEqual((await h.sessionInAtelier(me, sid)).pending, []);
 });
+
+test("a document Atelier registers is one row that grows, and shows on every session its media come from", { skip: skipWithoutDb }, async () => {
+  const s1 = Number((await db.one<{ id: number }>(
+    "INSERT INTO sessions (root_id, name, source_path) VALUES ($1, 'Reg one', '/handoff-test/Sony/Reg1') RETURNING id",
+    [rootId],
+  ))!.id);
+  const s2 = Number((await db.one<{ id: number }>(
+    "INSERT INTO sessions (root_id, name, source_path) VALUES ($1, 'Reg two', '/handoff-test/Sony/Reg2') RETURNING id",
+    [rootId],
+  ))!.id);
+  const a = await asset(s1, "R1.ARW", "photo");
+  const b = await asset(s1, "R2.ARW", "photo");
+  const c = await asset(s2, "R3.ARW", "photo");
+  const target = { kind: "roll", id: "reg-1", title: "Picked in Atelier", route: "/develop/reg-1" };
+
+  const first = await h.registerDocument(me, { assetIds: [a], target, toolHint: "develop" });
+  assert.equal(first.status, "ok");
+  if (first.status !== "ok") return;
+  assert.equal(first.added, 1);
+  const again = await h.registerDocument(me, {
+    assetIds: [a, b, c],
+    target: { ...target, title: "Picked in Atelier, renamed" },
+    toolHint: null,
+  });
+  assert.equal(again.status, "ok");
+  if (again.status !== "ok") return;
+  assert.equal(again.id, first.id, "one row per document");
+  assert.equal(again.added, 2);
+  assert.equal(again.count, 3);
+  // Another account registering the same document id gets its own row.
+  const theirs = await h.registerDocument(other, { assetIds: [a], target, toolHint: null });
+  assert.ok(theirs.status === "ok" && theirs.id !== first.id);
+
+  // Both sessions show it, each counting its own media; it was never sent.
+  const band1 = await h.sessionInAtelier(me, s1);
+  const band2 = await h.sessionInAtelier(me, s2);
+  assert.deepEqual(band1.docs.map((d) => [d.target.title, d.frames, d.from_atelier]), [
+    ["Picked in Atelier, renamed", 2, true],
+  ]);
+  assert.deepEqual(band2.docs.map((d) => [d.target.title, d.frames]), [["Picked in Atelier, renamed", 1]]);
+  assert.deepEqual(band1.others, [{ name: "handoff-other", docs: 1 }]);
+  // …and it can be continued from Winnow.
+  const [cont] = (await h.previewHandoff(me, [a, b])).continuable;
+  assert.equal(cont.handoff_id, first.id);
+  assert.equal(cont.new, 0);
+  // The frame knows it too.
+  assert.deepEqual((await h.assetInAtelier(me, c)).docs.map((d) => d.target.id), ["reg-1"]);
+  // Nothing left in the library: refused, nothing written.
+  const gone = await asset(s2, "R4.ARW", "photo");
+  await db.q("UPDATE assets SET deleted_at = now() WHERE id = $1", [gone]);
+  assert.deepEqual(await h.registerDocument(me, { assetIds: [gone], target, toolHint: null }), {
+    status: "empty",
+    skipped: 1,
+  });
+});

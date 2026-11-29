@@ -8,7 +8,7 @@ import { json } from "./api";
 import { identityFromHeaders } from "./auth";
 import { one } from "./db";
 import { sessionAssetIds } from "./handoffs";
-import { type HandoffScope, isHandoffScope, isSessionScope, parseAssetIds } from "./handoffRules";
+import { type HandoffScope, ID_SCOPES, isSessionScope, parseAssetIds } from "./handoffRules";
 
 export function whoAsks(req: NextRequest) {
   const me = identityFromHeaders(req.headers);
@@ -32,7 +32,7 @@ export async function jsonBody(req: NextRequest): Promise<{ body: Record<string,
 }
 
 // The media a body names, in one of two forms:
-//   { asset_ids: [...], scope: "asset" | "selection" }   — the ids the page holds;
+//   { asset_ids: [...], scope: "asset" | "selection" | "day" } — the ids the page holds;
 //   { session_id: N, scope: "session" | "picks" | "favourites" } — a whole
 //     session, resolved here (a session's grid pages, so the page cannot hold
 //     every id) and frozen by the caller.
@@ -54,8 +54,7 @@ export async function namedMedia(
   const ids = parseAssetIds(body.asset_ids);
   if (!ids || ids.length === 0) return { error: "asset_ids must be a non-empty list of ids" };
   if (body.scope == null && !opts.scopeRequired) return { ids, scope: "selection", sessionId: null };
-  if (!isHandoffScope(body.scope) || isSessionScope(body.scope)) {
-    return { error: "with asset_ids, scope is 'asset' or 'selection'" };
-  }
-  return { ids, scope: body.scope, sessionId: null };
+  const scope = (ID_SCOPES as readonly unknown[]).includes(body.scope) ? (body.scope as HandoffScope) : null;
+  if (!scope) return { error: "with asset_ids, scope is 'asset', 'selection' or 'day'" };
+  return { ids, scope, sessionId: null };
 }

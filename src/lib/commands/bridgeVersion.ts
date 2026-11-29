@@ -21,13 +21,20 @@
  * /api/capabilities, and the build script stamps the manifest from it.
  */
 
-export const BRIDGE_VERSION = 2;
+export const BRIDGE_VERSION = 3;
 
 /** SHA-256 of every source file bundled into the bridge but this one, sorted by path, line endings normalised. */
-export const BRIDGE_SOURCE_HASH = "b32395bd111fcf85ca8eb91534692056820562b5dd4a226cc7731728dcd64f16";
+export const BRIDGE_SOURCE_HASH = "637e7dbcd9992dec6f3654004d7593f4e4efa6d7ee1e940eb3cf666c4a091e81";
 
 /** What each version changed, newest first — drawn on Users › Agents. */
 export const BRIDGE_CHANGES: readonly { version: number; date: string; changes: readonly string[] }[] = [
+  {
+    version: 3,
+    date: "2026-11-29",
+    changes: [
+      "Open in Atelier: atelier.handoff hands media, or a folder's all / picks / ♥, to Atelier and answers the link for you to open, optionally adding to a document already started.",
+    ],
+  },
   {
     version: 2,
     date: "2026-11-06",

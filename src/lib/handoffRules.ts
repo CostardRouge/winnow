@@ -10,12 +10,16 @@
 export const HANDOFF_TOOLS = ["develop", "studio", "roadtrip", "ask"] as const;
 export type HandoffTool = (typeof HANDOFF_TOOLS)[number];
 
-// What was handed off. The first two name their ids; the last three are a
-// whole session (all of it, its picks, its ♥), resolved by the server at the
-// click and frozen like the others (the brief's H6).
-export const HANDOFF_SCOPES = ["asset", "selection", "session", "picks", "favourites"] as const;
+// What was handed off. `asset`, `selection` and `day` name their ids (a day
+// is the calendar's: the ids the page read for that capture day); `session`,
+// `picks` and `favourites` are a whole session, resolved by the server at the
+// click and frozen like the others (the brief's H6). `atelier` is never sent
+// by Winnow's dialog: it marks a document Atelier REGISTERED itself.
+export const HANDOFF_SCOPES = ["asset", "selection", "day", "session", "picks", "favourites", "atelier"] as const;
 export type HandoffScope = (typeof HANDOFF_SCOPES)[number];
 export const SESSION_SCOPES = ["session", "picks", "favourites"] as const;
+/** What a body naming ids may say it is. */
+export const ID_SCOPES = ["asset", "selection", "day"] as const;
 export type SessionScope = (typeof SESSION_SCOPES)[number];
 
 // The one client app today. A second one is a new value, not a new table.

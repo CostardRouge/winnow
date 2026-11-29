@@ -111,21 +111,26 @@ export type Continuable = {
   new: number;
 };
 
-// One row per Atelier document this account started from the session, with
-// how many of `ids` it lacks.
+// One row per Atelier document this account started from the session — a
+// hand-off belongs to every session its media come from, so a document that
+// spans two sessions is offered from both — with how many of `ids` it lacks.
+// Documents Atelier REGISTERED (scope 'atelier') are offered too.
 async function continuableFor(userId: number, sessionId: number, ids: number[]): Promise<Continuable[]> {
   const rows = await many<Continuable & { frames: number; new: number }>(
     `WITH mine AS (
        SELECT h.id, h.target, h.tool_hint, h.claimed_at,
               h.target->>'kind' AS tk, h.target->>'id' AS ti
          FROM app_handoffs h
-        WHERE h.user_id = $1 AND h.app = $2 AND h.session_id = $3 AND h.claimed_at IS NOT NULL
+        WHERE h.user_id = $1 AND h.app = $2 AND h.claimed_at IS NOT NULL
+          AND EXISTS (SELECT 1 FROM app_handoff_assets hx JOIN assets ax ON ax.id = hx.asset_id
+                        WHERE hx.handoff_id = h.id AND ax.session_id = $3)
      ), docs AS (
        SELECT DISTINCT ON (tk, ti) tk, ti, id AS handoff_id, target, tool_hint, claimed_at
          FROM mine ORDER BY tk, ti, claimed_at DESC
      ), sent AS (
        SELECT m.tk, m.ti, ha.asset_id
          FROM mine m JOIN app_handoff_assets ha ON ha.handoff_id = m.id
+         JOIN assets a ON a.id = ha.asset_id AND a.session_id = $3
         GROUP BY m.tk, m.ti, ha.asset_id
      )
      SELECT d.handoff_id, d.target, d.tool_hint, d.claimed_at,
@@ -350,7 +355,9 @@ export type InAtelierDoc = {
   tool_hint: HandoffTool | null;
   first_sent_at: string;
   last_claimed_at: string;
-  /** Distinct media sent to it from here. */
+  /** Started in Atelier and REGISTERED there, never sent from Winnow. */
+  from_atelier: boolean;
+  /** Distinct media of THIS session in it. */
   frames: number;
   /** Finals that came back for those media (assets.original_asset_id). */
   finals: number;
@@ -378,22 +385,26 @@ export async function sessionInAtelier(userId: number, sessionId: number): Promi
   const [docs, pending, others, back] = await Promise.all([
     many<InAtelierDoc>(
       `WITH mine AS (
-         SELECT h.id, h.target, h.tool_hint, h.created_at, h.claimed_at,
+         SELECT h.id, h.target, h.tool_hint, h.created_at, h.claimed_at, h.scope,
                 h.target->>'kind' AS tk, h.target->>'id' AS ti
            FROM app_handoffs h
-          WHERE h.user_id = $1 AND h.app = $2 AND h.session_id = $3 AND h.claimed_at IS NOT NULL
+          WHERE h.user_id = $1 AND h.app = $2 AND h.claimed_at IS NOT NULL
+            AND EXISTS (SELECT 1 FROM app_handoff_assets hx JOIN assets ax ON ax.id = hx.asset_id
+                        WHERE hx.handoff_id = h.id AND ax.session_id = $3)
        ), latest AS (
          SELECT DISTINCT ON (tk, ti) tk, ti, id AS handoff_id, target, tool_hint
            FROM mine ORDER BY tk, ti, claimed_at DESC
        ), sent AS (
          SELECT m.tk, m.ti, ha.asset_id
            FROM mine m JOIN app_handoff_assets ha ON ha.handoff_id = m.id
+           JOIN assets a ON a.id = ha.asset_id AND a.session_id = $3
           GROUP BY m.tk, m.ti, ha.asset_id
        ), spans AS (
-         SELECT tk, ti, min(created_at) AS first_sent_at, max(claimed_at) AS last_claimed_at
+         SELECT tk, ti, min(created_at) AS first_sent_at, max(claimed_at) AS last_claimed_at,
+                bool_and(scope = 'atelier') AS from_atelier
            FROM mine GROUP BY tk, ti
        )
-       SELECT l.handoff_id, l.target, l.tool_hint, s.first_sent_at, s.last_claimed_at,
+       SELECT l.handoff_id, l.target, l.tool_hint, s.first_sent_at, s.last_claimed_at, s.from_atelier,
               (SELECT count(*)::int FROM sent x WHERE x.tk = l.tk AND x.ti = l.ti) AS frames,
               (SELECT count(*)::int FROM assets f
                 WHERE f.deleted_at IS NULL
@@ -403,9 +414,11 @@ export async function sessionInAtelier(userId: number, sessionId: number): Promi
       [userId, HANDOFF_APP, sessionId],
     ),
     many<InAtelierPending>(
-      `SELECT h.id AS handoff_id, h.tool_hint, h.created_at, count(ha.asset_id)::int AS frames
-         FROM app_handoffs h LEFT JOIN app_handoff_assets ha ON ha.handoff_id = h.id
-        WHERE h.user_id = $1 AND h.app = $2 AND h.session_id = $3 AND h.claimed_at IS NULL
+      `SELECT h.id AS handoff_id, h.tool_hint, h.created_at, count(*)::int AS frames
+         FROM app_handoffs h
+         JOIN app_handoff_assets ha ON ha.handoff_id = h.id
+         JOIN assets a ON a.id = ha.asset_id AND a.session_id = $3
+        WHERE h.user_id = $1 AND h.app = $2 AND h.claimed_at IS NULL
           AND h.created_at >= now() - make_interval(days => $4)
         GROUP BY h.id ORDER BY h.created_at DESC`,
       [userId, HANDOFF_APP, sessionId, UNCLAIMED_TTL_DAYS],
@@ -414,7 +427,9 @@ export async function sessionInAtelier(userId: number, sessionId: number): Promi
       `SELECT COALESCE(NULLIF(u.display_name, ''), u.username) AS name,
               count(DISTINCT (h.target->>'kind') || ':' || (h.target->>'id'))::int AS docs
          FROM app_handoffs h JOIN users u ON u.id = h.user_id
-        WHERE h.app = $2 AND h.session_id = $3 AND h.user_id <> $1 AND h.claimed_at IS NOT NULL
+        WHERE h.app = $2 AND h.user_id <> $1 AND h.claimed_at IS NOT NULL
+          AND EXISTS (SELECT 1 FROM app_handoff_assets hx JOIN assets ax ON ax.id = hx.asset_id
+                        WHERE hx.handoff_id = h.id AND ax.session_id = $3)
         GROUP BY 1 ORDER BY 2 DESC, 1`,
       [userId, HANDOFF_APP, sessionId],
     ),
@@ -446,4 +461,49 @@ export async function assetInAtelier(userId: number, assetId: number): Promise<A
   );
   docs.sort((a, b) => (a.last_claimed_at < b.last_claimed_at ? 1 : -1));
   return { docs };
+}
+
+// --- The other direction: a document Atelier started itself (H2) -------------
+
+export type Registered =
+  | { status: "ok"; id: string; count: number; added: number; skipped: number }
+  | { status: "empty"; skipped: number };
+
+// Atelier says "this document of mine holds these Winnow media" for one it
+// started from its own picker. ONE row per (account, document), born claimed
+// with scope 'atelier': called again as pictures are added, the media join it
+// (never leave — removing a picture in Atelier does not unsay that it was
+// edited there) and the pointer is refreshed (a renamed roll). So the session
+// band and the viewer know the document without Winnow having sent anything.
+export async function registerDocument(
+  userId: number,
+  input: { assetIds: number[]; target: HandoffTarget; toolHint: HandoffTool | null },
+): Promise<Registered> {
+  const rows = await liveAssets(input.assetIds);
+  const skipped = input.assetIds.length - rows.length;
+  if (rows.length === 0) return { status: "empty", skipped };
+  return tx(async (c) => {
+    const found = await c.query<{ id: string }>(
+      `INSERT INTO app_handoffs (id, app, user_id, session_id, scope, tool_hint, claimed_at, target)
+       VALUES ($1, $2, $3, $4, 'atelier', $5, now(), $6::jsonb)
+       ON CONFLICT (user_id, app, (target->>'kind'), (target->>'id')) WHERE scope = 'atelier'
+       DO UPDATE SET target = EXCLUDED.target, claimed_at = now(),
+                     tool_hint = COALESCE(EXCLUDED.tool_hint, app_handoffs.tool_hint)
+       RETURNING id`,
+      [randomUUID(), HANDOFF_APP, userId, soleSession(rows), input.toolHint, JSON.stringify(input.target)],
+    );
+    const id = found.rows[0].id;
+    const added = await c.query(
+      `INSERT INTO app_handoff_assets (handoff_id, asset_id, position)
+       SELECT $1, a, (SELECT COALESCE(max(position), -1) FROM app_handoff_assets WHERE handoff_id = $1) + p::int
+         FROM unnest($2::bigint[]) WITH ORDINALITY AS t(a, p)
+       ON CONFLICT (handoff_id, asset_id) DO NOTHING`,
+      [id, rows.map((r) => r.id)],
+    );
+    const total = await c.query<{ n: number }>(
+      "SELECT count(*)::int AS n FROM app_handoff_assets WHERE handoff_id = $1",
+      [id],
+    );
+    return { status: "ok", id, count: total.rows[0].n, added: added.rowCount ?? 0, skipped };
+  });
 }

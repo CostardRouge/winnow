@@ -1,8 +1,9 @@
 # Open in Atelier — handing media from Winnow to the editing half
 
 Brief, 2026-11-28. **H1–H7 are decided as proposed (§10); Winnow's halves of
-P1 and P2 are built (§11, §12); Atelier's half — the `#/handoff` landing and
-the claim — is not, so a link opens on Atelier's home until it is.** It answers the open item both
+P1, P2 and P3 are built (§11–§13); Atelier's half — the `#/handoff` landing,
+the claim and the register call — is not, so a link opens on Atelier's home
+until it is.** It answers the open item both
 repositories carry — Winnow's "which surfaces get *Edit in Atelier*"
 (Atelier's `docs/winnow-bridge.md` §10) and Atelier's "Winnow's entry points
 into Atelier are undesigned, deliberately" (its `docs/memory/architecture.md`,
@@ -266,6 +267,7 @@ to *send* people, the other who may *call*.
 | `POST /api/handoffs/:id/claim` | owner (cookie or token) | stores `target`, sets `claimed_at` — built in P1 |
 | `GET /api/handoffs?session_id=` / `?asset_id=` | the caller's rows, others' as a count | the §4.4 band and the viewer's line — built in P2 |
 | `DELETE /api/handoffs/:id` | owner | *Forget* — built in P2 |
+| `POST /api/handoffs/register` `{ asset_ids, target, tool_hint? }` | any signed-in role, cookie or token | a document Atelier started from its own picker: one row per (account, document), media added as it grows — built in P3 (H2) |
 
 Writes require `Content-Type: application/json`, like the document bucket,
 so the forced preflight (only an allowlisted origin passes) stands in for the
@@ -410,4 +412,35 @@ decision, not a question.
   and dropped.
 - **A hand-off continuing a document stays "Sent, not opened yet" until
   Atelier claims it**: Winnow does not assume Atelier opened it.
+
+## 13. What P3 built (2026-11-29), and where it differs
+
+- **Atelier registers what it started itself** (H2):
+  `POST /api/handoffs/register { asset_ids, target, tool_hint? }`, advertised
+  as `capabilities.handoffs.register`. One row per (account, document) —
+  scope `'atelier'`, born claimed, a partial unique index on the target —
+  so Atelier can call it again as pictures are added: the media JOIN (never
+  leave: removing a picture in Atelier does not unsay that it was there) and
+  the pointer is refreshed. The band marks it "started in Atelier", and it can
+  be continued from Winnow like any other.
+- **A hand-off belongs to every session its media come from.** The band, the
+  others' count and *Continue* now find hand-offs by their media, not by the
+  row's `session_id` (kept as a hint: the one session, when there is one), so
+  a document spanning two sessions shows on both, each counting its own
+  media. This mattered once Atelier's own documents arrived: a roll picked
+  across a trip spans many folders.
+- **Folder cards**: the Incoming sessions list's ⋯ carries *Open in Atelier…*,
+  the same dialog as the session page.
+- **A calendar day**: a corner button on each day that holds media (hover and
+  keyboard focus; a touch screen drills into the day and selects from the
+  grid, which already offers the verb). It reads every file of that capture
+  day under the calendar's own filters, pairs unfolded, and hands them off as
+  scope `'day'`, the dialog naming the day.
+- **The agent command `atelier.handoff`** (bridge v3): ids or a folder with
+  all / picks / favourites, a tool, `continueWith`; it answers the LINK for
+  the person to open — an agent cannot open Atelier, and the link only works
+  for the token's account. Unavailable, with the reason, when `ATELIER_URL`
+  is empty.
+- **Not done in Winnow, by design**: Studio and Trips as real targets are
+  Atelier's landing's work; Winnow already suggests them.
 

@@ -23,6 +23,7 @@ import { useFeatures } from "./FeaturesProvider";
 import DeleteSessionModal from "./sessions/DeleteSessionModal";
 import ExportSessionModal from "./sessions/ExportSessionModal";
 import SessionMenu from "./sessions/SessionMenu";
+import { useAtelierHandoff } from "./useAtelierHandoff";
 import SessionProgress from "./sessions/SessionProgress";
 import GeotagRecapModal from "./GeotagRecapModal";
 import type { PickedLocation } from "./LocationPickerModal";
@@ -315,6 +316,9 @@ export default function SessionsPane({
   // Session whose export modal is open.
   const [exporting, setExporting] = useState<SessionRow | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // "Open in Atelier…" from a folder's card — the same dialog as the session
+  // page's ⋯ (docs/ATELIER-HANDOFF.md); undefined while Atelier is off.
+  const atelier = useAtelierHandoff();
 
   const load = useCallback(async () => {
     try {
@@ -478,6 +482,7 @@ export default function SessionsPane({
           onIgnore={() => toggleIgnore(s)}
           onExportPicks={() => setExporting(s)}
           onGeotag={() => void openGeotag(s)}
+          onOpenInAtelier={atelier.openSession && (() => atelier.openSession?.(s.id))}
           onDelete={() => setConfirming(s)}
           download={{
             zipHref: `/api/sessions/${s.id}/download`,
@@ -650,6 +655,7 @@ export default function SessionsPane({
         />
       )}
 
+      {atelier.modal}
       {exporting && (
         <ExportSessionModal
           session={exporting}

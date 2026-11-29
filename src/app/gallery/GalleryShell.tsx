@@ -36,7 +36,7 @@ import DevicePickerModal, {
   deviceSelectionCounts,
 } from "../DevicePickerModal";
 import type { PickedLocation } from "../LocationPickerModal";
-import { fetchJson } from "@/lib/fetchJson";
+import { fetchAllPages, fetchJson } from "@/lib/fetchJson";
 import {
   deleteAssets,
   downloadAssetOriginal,
@@ -1170,6 +1170,36 @@ export default function GalleryShell({
     usesGalleryData: true,
     render: () => renderGalleryMain("map"),
   };
+  // "Open this day in Atelier…" from a calendar cell: every file of that
+  // capture day under the calendar's own filters (pairs unfolded — Develop
+  // wants the RAW), read whole and handed to the dialog as a `day`.
+  const openDayInAtelier = useCallback(
+    async (query: string, date: string) => {
+      const qs = new URLSearchParams(query);
+      qs.set("date_from", date);
+      qs.set("date_to", date);
+      for (const k of ["collapse", "cursor"]) qs.delete(k);
+      try {
+        const rows = await fetchAllPages<{ id: number }>(`/api/assets?${qs.toString()}`);
+        const day = new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", {
+          weekday: "short",
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+          timeZone: "UTC",
+        });
+        atelier.open?.(
+          rows.map((r) => r.id),
+          "day",
+          `The day ${day}`,
+        );
+      } catch (e) {
+        setNotice(`Could not read ${date}: ${(e as Error).message}`);
+      }
+    },
+    [atelier.open],
+  );
+
   // Calendar shares the Filters/Browse aside but fetches its own per-day
   // aggregates (not the item feed), so it's `usesFilters`, not `usesGalleryData`.
   const calendarView: SectionView = {
@@ -1180,6 +1210,7 @@ export default function GalleryShell({
       <CalendarView
         query={ctx.query}
         onOpenDate={showDateInGrid}
+        onOpenInAtelier={atelier.open ? (date) => void openDayInAtelier(ctx.query, date) : undefined}
         filterCount={activeFilterCount}
         onClearFilters={clearAllFilters}
       />

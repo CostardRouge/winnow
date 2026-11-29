@@ -23,6 +23,11 @@ were given after the fact to the history's turning points.
 - An "In Atelier" band on a session lists what it became in Atelier: each document with how many media were sent and
   how many finished edits came back, a link to open it, hand-offs not opened yet (which can be forgotten), and how
   many documents other people made from it. The viewer lists the Atelier documents a frame is in.
+- Open in Atelier from a folder's card in the Incoming list, and from a day of the calendar (the corner button that
+  appears on a day with media). Documents started in Atelier itself also show in a session's "In Atelier" band once
+  Atelier reports them, and a document made from several folders shows on each of them.
+- Agents: `atelier.handoff` hands media, or a folder's all / picks / ♥, to Atelier and answers the link to open (the
+  agent bridge is now v3).
 
 ### Fixed
 

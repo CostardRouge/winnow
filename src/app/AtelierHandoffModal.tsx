@@ -69,7 +69,7 @@ type Preview = {
 /** What the dialog was opened on: ids the page holds, or a whole session
  * (resolved by the server, so a paged grid need not hold every id). */
 export type HandoffSource =
-  | { kind: "ids"; ids: number[]; scope: HandoffScope }
+  | { kind: "ids"; ids: number[]; scope: HandoffScope; /** What the lede calls it ("14 March 2025"). */ label?: string }
   | { kind: "session"; sessionId: number };
 
 const SCOPE_LABEL: Record<SessionScope, string> = { session: "All", picks: "Picks", favourites: "♥" };
@@ -261,11 +261,13 @@ export default function AtelierHandoffModal({
   const what =
     source.kind === "session"
       ? "The session"
-      : source.kind === "ids" && source.scope === "asset"
-        ? preview?.videos
-          ? "A video from the viewer"
-          : "A frame from the viewer"
-        : "The selection";
+      : source.label
+        ? source.label
+        : source.scope === "asset"
+          ? preview?.videos
+            ? "A video from the viewer"
+            : "A frame from the viewer"
+          : "The selection";
 
   return (
     <div className="modal-backdrop" {...dismiss}>

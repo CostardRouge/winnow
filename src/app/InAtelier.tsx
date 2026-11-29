@@ -10,7 +10,9 @@
 // (assets.original_asset_id, on the session's band — the viewer already
 // shows a frame's edits), and a link. Others' documents are a count per
 // person, never a link — they live in that person's own Atelier bucket (H1).
-// And the band says what it cannot know: a document started in Atelier itself.
+// A document Atelier started from its own picker shows once Atelier REGISTERS
+// it (POST /api/handoffs/register, H2); the band says so rather than claim to
+// know everything.
 import { useCallback, useEffect, useState } from "react";
 import { fetchJson } from "@/lib/fetchJson";
 import { formatRelativeTime } from "@/lib/format";
@@ -35,6 +37,7 @@ type SessionBand = {
     tool_hint: HandoffTool | null;
     first_sent_at: string;
     last_claimed_at: string;
+    from_atelier: boolean;
     frames: number;
     finals: number;
   }>;
@@ -95,7 +98,7 @@ export function InAtelierBand({ sessionId, refreshKey = 0 }: { sessionId: number
           In Atelier
         </h2>
         <span className="inat-sum">
-          {n(sent)} sent from this session
+          {n(sent)} from this session
           {band.finals > 0 && <> · {plural(band.finals, "final back", "finals back")}</>}
         </span>
       </div>
@@ -107,11 +110,16 @@ export function InAtelierBand({ sessionId, refreshKey = 0 }: { sessionId: number
               <span className="inat-main">
                 <span className="inat-name">«{d.target.title}»</span>
                 <span className="inat-meta">
-                  {toolOf(d.tool_hint, d.target)} · sent {formatRelativeTime(d.first_sent_at)} · last opened{" "}
-                  {formatRelativeTime(d.last_claimed_at)}
+                  {toolOf(d.tool_hint, d.target)} ·{" "}
+                  {d.from_atelier
+                    ? `started in Atelier ${formatRelativeTime(d.first_sent_at)}`
+                    : `sent ${formatRelativeTime(d.first_sent_at)}`}{" "}
+                  · last opened {formatRelativeTime(d.last_claimed_at)}
                 </span>
               </span>
-              <span className="inat-num">{plural(d.frames, "medium", "media")} sent</span>
+              <span className="inat-num">
+                {plural(d.frames, "medium", "media")} {d.from_atelier ? "in it" : "sent"}
+              </span>
               <span className={`inat-num${d.finals > 0 ? " is-back" : ""}`}>
                 {d.finals > 0 ? plural(d.finals, "final back", "finals back") : "No final yet"}
               </span>
@@ -160,7 +168,7 @@ export function InAtelierBand({ sessionId, refreshKey = 0 }: { sessionId: number
             , kept in their own Atelier.{" "}
           </>
         )}
-        Only what was sent from Winnow shows here; something started in Atelier itself does not.
+        A document started in Atelier itself shows here once Atelier reports it.
       </p>
     </section>
   );

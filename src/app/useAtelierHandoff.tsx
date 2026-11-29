@@ -39,7 +39,7 @@ export function useAtelierStatus(): AtelierStatus | null {
 }
 
 export function useAtelierHandoff(): {
-  open: ((ids: number[], scope: HandoffScope) => void) | undefined;
+  open: ((ids: number[], scope: HandoffScope, label?: string) => void) | undefined;
   openSession: ((sessionId: number) => void) | undefined;
   modal: ReactNode;
   /** Moves after each hand-off written, for a band to re-read. */
@@ -49,8 +49,8 @@ export function useAtelierHandoff(): {
   const [source, setSource] = useState<HandoffSource | null>(null);
   const [version, setVersion] = useState(0);
 
-  const open = useCallback((ids: number[], scope: HandoffScope) => {
-    if (ids.length > 0) setSource({ kind: "ids", ids, scope });
+  const open = useCallback((ids: number[], scope: HandoffScope, label?: string) => {
+    if (ids.length > 0) setSource({ kind: "ids", ids, scope, label });
   }, []);
   const openSession = useCallback((sessionId: number) => {
     setSource({ kind: "session", sessionId });
