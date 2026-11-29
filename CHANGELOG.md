@@ -9,6 +9,8 @@ were given after the fact to the history's turning points.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-11-29 — Wheat
+
 ### Added
 
 - Open in Atelier: a photo or a video in the viewer (⋯ More), or a selection from the selection bar of the Gallery
