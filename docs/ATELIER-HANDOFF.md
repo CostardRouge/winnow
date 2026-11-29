@@ -1,9 +1,10 @@
 # Open in Atelier — handing media from Winnow to the editing half
 
 Brief, 2026-11-28. **H1–H7 are decided as proposed (§10); Winnow's halves of
-P1, P2 and P3 are built (§11–§13); Atelier's half — the `#/handoff` landing,
-the claim and the register call — is not, so a link opens on Atelier's home
-until it is.** It answers the open item both
+P1, P2 and P3 are built (§11–§13), and Atelier's half — the `#/handoff`
+landing, Develop as the first target, the claim and the register — is built in
+CostardRouge/atelier#490 (2026-11-29), driven end to end against this
+branch's Winnow. The Studio and Trips are not wired as targets yet.** It answers the open item both
 repositories carry — Winnow's "which surfaces get *Edit in Atelier*"
 (Atelier's `docs/winnow-bridge.md` §10) and Atelier's "Winnow's entry points
 into Atelier are undesigned, deliberately" (its `docs/memory/architecture.md`,
