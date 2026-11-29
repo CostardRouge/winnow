@@ -3,8 +3,10 @@
 Brief, 2026-11-28. **H1–H7 are decided as proposed (§10); Winnow's halves of
 P1, P2 and P3 are built (§11–§13), and Atelier's half — the `#/handoff`
 landing, Develop as the first target, the claim and the register — is built in
-CostardRouge/atelier#490 (2026-11-29), driven end to end against this
-branch's Winnow. The Studio and Trips are not wired as targets yet.** It answers the open item both
+CostardRouge/atelier#490 (2026-11-29), with all three targets wired —
+Develop (a roll), the Studio (a project, the proxies fetched into its Library)
+and Trips (a trip over the frames' local days, `capture_date`) — each driven
+end to end against this branch's Winnow.** It answers the open item both
 repositories carry — Winnow's "which surfaces get *Edit in Atelier*"
 (Atelier's `docs/winnow-bridge.md` §10) and Atelier's "Winnow's entry points
 into Atelier are undesigned, deliberately" (its `docs/memory/architecture.md`,
