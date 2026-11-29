@@ -128,6 +128,16 @@ export async function GET(req: NextRequest) {
       // than a document — Atelier's purchased LUT lattices, 1.5-2 MB apiece —
       // asks here before offering to keep it.
       files: { bucket: true, maxBytes: MAX_FILE_BYTES, quotaBytes: MAX_USER_BYTES },
+      // "Open in Atelier" (migration 0063, docs/ATELIER-HANDOFF.md): a link
+      // `#/handoff?source=<host>&id=<uuid>` names a row the client reads with
+      // GET /api/handoffs/:id and claims with POST /api/handoffs/:id/claim
+      // { kind, id, title, route }. The routes exist whether or not this
+      // instance has ATELIER_URL set (that only decides whether Winnow's own
+      // pages offer the verb), so this states the code, not the setting.
+      // `register`: POST /api/handoffs/register { asset_ids, target } records
+      // a document Atelier started from its own picker (one row per
+      // document, media added as it grows) — added in place, not a bump.
+      handoffs: { version: 1, register: true },
       // Server-side reminders / proactive work. Not built, and a browser tab
       // cannot do it alone — so a client shows nothing rather than a button.
       scheduling: { reminders: false },

@@ -366,6 +366,18 @@ export function describeInstance(): InstanceReport {
         "Exact origins only, allowed to call the API with the session cookie. Empty means no cross-origin access.",
       ),
       field(
+        "ATELIER_URL",
+        "Atelier address",
+        c.atelier.url,
+        "Where Open in Atelier sends people. Empty hides the verb; its origin must also be a trusted client origin.",
+      ),
+      field(
+        "ATELIER_SHARE_PATH",
+        "Hand-offs name the NAS path",
+        c.atelier.sharePath,
+        "Off: Atelier is told the session's folder name, never its full path on the NAS.",
+      ),
+      field(
         "PURGE_ENABLED",
         "Purge available",
         c.purge.enabled,

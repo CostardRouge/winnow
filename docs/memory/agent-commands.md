@@ -56,3 +56,7 @@ Read when you touch `src/lib/commands/`, `src/scripts/mcp.ts`, or anything that 
 
 `cull.favourite` (ids ≤ `MAX_BULK`, `favourite: true|false`) is `POST /api/favourites`; `assets.list` takes `favourite`, each listed media says `favourite: true` and each folder `favourites: N`. The description tells the agent a ♥ is not a verdict and to favourite only what it was asked to — an agent proposing favourites on its own is step 3 of `docs/FAVOURITES.md`, not built. A new command is a new bridge: `BRIDGE_VERSION` 2, its `BRIDGE_CHANGES` entry and hash in the same commit.
 
+
+## `atelier.handoff`: an agent hands media over, the PERSON opens the link (2026-11-29)
+
+**Decision** (bridge v3, `docs/ATELIER-HANDOFF.md` §13): the command is the dialog's POST /api/handoffs (ids, or a folder with all / picks / favourites, a tool, `continueWith`) and answers `link` with a note that the person opens it. **Why**: Atelier runs in the person's browser with their connection; an agent cannot open it, and the link only works for the token's account (a hand-off is the caller's own row, 404 to anyone else). The command is available to a viewer token — a hand-off writes nothing to the library — and unavailable, with the reason, when the instance has no `ATELIER_URL`. It imports `lib/handoffRules.ts` (pure) so the link is built exactly as the dialog builds it; that file is therefore in the bridge's hash. **How to apply**: a command whose effect happens in another app answers what the person must do next, never pretends it was done.

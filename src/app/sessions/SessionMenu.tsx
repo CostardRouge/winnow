@@ -28,6 +28,7 @@ export default function SessionMenu({
   onExportPicks,
   onGeotag,
   onCorrectTime,
+  onOpenInAtelier,
   onRestack,
   onDelete,
   download,
@@ -44,6 +45,10 @@ export default function SessionMenu({
   /** When provided, adds "Correct capture time…" over the whole session —
    * a camera clock that was wrong (CaptureTimeModal, migration 0061). */
   onCorrectTime?: () => void;
+  /** When provided, adds "Open in Atelier…" over the whole session — All,
+   * its picks or its ♥ (AtelierHandoffModal, migration 0063). Omitted when
+   * the instance has no ATELIER_URL. */
+  onOpenInAtelier?: () => void;
   /** When provided, adds Restack: re-cluster the session's burst piles from
    * scratch with the current thresholds (cf. lib/bursts.ts). Non-destructive —
    * ratings are per-frame and survive. */
@@ -93,6 +98,17 @@ export default function SessionMenu({
             hint: "A camera clock that was wrong, body by body",
             icon: "◷",
             onSelect: onCorrectTime,
+          } as MenuItem,
+        ]
+      : []),
+    ...(onOpenInAtelier
+      ? [
+          {
+            key: "atelier",
+            label: "Open in Atelier…",
+            hint: "All, the picks or the ♥, in a new tab",
+            icon: "↗",
+            onSelect: onOpenInAtelier,
           } as MenuItem,
         ]
       : []),

@@ -10645,3 +10645,312 @@ html[data-theme="dark"] .btn-primary:hover {
     color: var(--color-text);
   }
 }
+
+/* =========================================================================
+   "Open in Atelier…" (AtelierHandoffModal, migration 0063) — the one dialog
+   behind the viewer's ⋯ and the bulk bars. docs/ATELIER-HANDOFF.md §4.3.
+   ========================================================================= */
+@layer components {
+  .handoff {
+    @apply flex max-h-[90dvh] max-w-[600px] flex-col gap-3 overflow-y-auto;
+  }
+  .handoff:focus {
+    outline: none;
+  }
+  .handoff-lede,
+  .handoff-foot {
+    @apply m-0 text-[13px];
+    color: var(--color-muted);
+  }
+  .handoff-lede b {
+    @apply font-medium;
+    color: var(--color-text);
+  }
+  .handoff-foot {
+    @apply mr-auto min-w-0 flex-1 text-[12px];
+  }
+  .handoff .modal-actions {
+    @apply flex-wrap items-center;
+  }
+  /* A phone gives the note its own row, so the two buttons share the next. */
+  .handoff .modal-actions .handoff-foot {
+    @apply basis-full sm:basis-[220px];
+  }
+  .handoff .modal-actions .btn {
+    @apply flex-none whitespace-nowrap;
+  }
+  .handoff-loading {
+    @apply flex items-center gap-2 text-[13px];
+    color: var(--color-muted);
+  }
+  .handoff-section {
+    @apply m-0 flex flex-col gap-2 border-0 p-0;
+  }
+  .handoff-label {
+    @apply p-0 text-left text-[11px] uppercase tracking-wider;
+    color: var(--color-muted);
+  }
+  .handoff-text {
+    @apply m-0 text-[13px];
+    color: var(--color-muted);
+  }
+  .handoff-text b {
+    @apply font-semibold;
+    color: var(--color-text);
+  }
+  .handoff-tools {
+    @apply grid grid-cols-1 gap-2 sm:grid-cols-2;
+  }
+  .handoff-tool {
+    @apply relative flex cursor-pointer flex-col gap-0.5 rounded-[var(--radius)] border px-3 py-2.5;
+    min-height: var(--control-h-lg);
+    border-color: var(--color-border-strong);
+  }
+  /* The radio stays in the accessibility tree and takes the keyboard; the
+     card is what is drawn. */
+  .handoff-tool input {
+    @apply absolute h-px w-px opacity-0;
+  }
+  .handoff-tool:has(input:focus-visible) {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  .handoff-tool.is-on {
+    border-color: var(--color-text);
+    background: var(--color-surface);
+    box-shadow: inset 0 0 0 1px var(--color-text);
+  }
+  .handoff-tool.is-off {
+    @apply cursor-not-allowed border-dashed;
+    background: var(--color-bg);
+  }
+  .handoff-tool-name {
+    @apply text-[14px] font-semibold;
+    color: var(--color-text);
+  }
+  .handoff-tool.is-off .handoff-tool-name {
+    color: var(--color-muted);
+  }
+  .handoff-tool-blurb {
+    @apply text-[12px];
+    color: var(--color-muted);
+  }
+  .handoff-checks {
+    @apply m-0 flex list-none flex-col gap-2 p-0 text-[13px];
+    color: var(--color-text);
+  }
+  .handoff-checks li {
+    @apply flex items-start gap-2.5;
+  }
+  .handoff-checks li.is-block {
+    @apply rounded-[var(--radius)] border px-3 py-2.5;
+    border-color: color-mix(in srgb, var(--color-reject) 35%, transparent);
+    background: color-mix(in srgb, var(--color-reject) 10%, transparent);
+  }
+  .handoff-checks li.is-unknown {
+    color: var(--color-muted);
+  }
+  .handoff-checks code {
+    @apply text-[12px];
+    font-family: var(--font-mono);
+  }
+  .handoff-ic {
+    @apply mt-px h-[18px] w-[18px] flex-none;
+    fill: none;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .handoff-ic.is-ok {
+    stroke: var(--color-pick);
+  }
+  .handoff-ic.is-note {
+    stroke: var(--color-star);
+  }
+  .handoff-ic.is-block {
+    stroke: var(--color-reject);
+  }
+  .handoff-ic.is-unknown {
+    stroke: var(--color-faint);
+    stroke-width: 1.6;
+  }
+  .handoff-error {
+    @apply m-0 text-[13px];
+    color: var(--color-reject);
+  }
+}
+
+/* "Continue or start" in the hand-off dialog: the documents already started
+   from this session (P2), then "Start a new one". */
+@layer components {
+  .handoff-into {
+    @apply flex flex-col overflow-hidden rounded-[var(--radius)] border;
+    border-color: var(--color-border-strong);
+  }
+  .handoff-into-row {
+    @apply flex cursor-pointer items-center gap-3 border-b px-3 py-2;
+    min-height: var(--control-h-lg);
+    border-color: var(--color-border);
+  }
+  .handoff-into-row:last-child {
+    @apply border-b-0;
+  }
+  .handoff-into-row:has(input:checked) {
+    background: var(--color-surface);
+  }
+  .handoff-into-row.is-off {
+    @apply cursor-not-allowed opacity-60;
+  }
+  .handoff-into-row input {
+    @apply h-4 w-4 flex-none;
+    accent-color: var(--color-text);
+  }
+  .handoff-into-text {
+    @apply flex min-w-0 flex-1 flex-col gap-0.5;
+  }
+  .handoff-into-title {
+    @apply text-[14px] font-medium;
+    color: var(--color-text);
+  }
+  .handoff-into-meta {
+    @apply text-[12px];
+    color: var(--color-muted);
+  }
+  .handoff-into-new {
+    @apply flex-none text-[12px] font-medium;
+    color: var(--color-pick);
+  }
+}
+
+/* =========================================================================
+   "In Atelier" (InAtelier.tsx) — the band under a session's toolbar and the
+   viewer's line. docs/ATELIER-HANDOFF.md §4.4.
+   ========================================================================= */
+@layer components {
+  .inat-band {
+    @apply mx-4 mt-3 flex flex-col rounded-[var(--radius-lg)] border sm:mx-6;
+    border-color: var(--color-border);
+    background: var(--color-surface);
+  }
+  .inat-head {
+    @apply flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b px-4 py-3;
+    border-color: var(--color-border);
+  }
+  .inat-title {
+    @apply m-0 text-[15px] font-semibold;
+    font-family: var(--font-sans);
+    color: var(--color-text);
+  }
+  .inat-sum {
+    @apply text-[13px];
+    color: var(--color-muted);
+  }
+  .inat-rows {
+    @apply m-0 list-none p-0;
+  }
+  .inat-row {
+    @apply grid items-center gap-x-4 gap-y-1 border-b px-4 py-2.5;
+    grid-template-columns: minmax(0, 1fr) auto;
+    border-color: var(--color-border);
+  }
+  @media (min-width: 900px) {
+    .inat-row {
+      grid-template-columns: minmax(0, 1fr) 130px 130px auto;
+    }
+  }
+  .inat-row.is-pending .inat-name {
+    color: var(--color-muted);
+  }
+  .inat-main {
+    @apply flex min-w-0 flex-col gap-0.5;
+  }
+  .inat-name {
+    @apply truncate text-[14px] font-semibold;
+    color: var(--color-text);
+  }
+  .inat-meta,
+  .inat-num {
+    @apply text-[12px];
+    color: var(--color-muted);
+  }
+  .inat-num.is-back {
+    @apply font-semibold;
+    color: var(--color-pick);
+  }
+  .inat-acts {
+    @apply flex flex-wrap justify-end gap-2;
+  }
+  .inat-ext {
+    @apply inline-block h-3 w-3;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .inat-foot {
+    @apply m-0 px-4 py-2.5 text-[12px];
+    color: var(--color-muted);
+  }
+  .inat-error {
+    @apply mx-4 mt-3 text-[12px] sm:mx-6;
+    color: var(--color-reject);
+  }
+  /* The viewer's line sits on the dark info sheet. */
+  .inat-doc {
+    @apply mt-1.5 flex items-center gap-3 rounded-[var(--radius)] border px-3 py-2 no-underline;
+    min-height: var(--control-h-lg);
+    border-color: rgba(255, 255, 255, 0.12);
+    color: rgb(236, 231, 218);
+  }
+  .inat-doc:hover {
+    border-color: rgba(255, 255, 255, 0.3);
+  }
+  .inat-doc-text {
+    @apply flex min-w-0 flex-1 flex-col;
+  }
+  .inat-doc-name {
+    @apply truncate text-[13px] font-semibold;
+  }
+  .inat-doc-meta {
+    @apply text-[11px];
+    color: rgba(236, 231, 218, 0.6);
+  }
+}
+
+/* A calendar day's "Open in Atelier…": a corner button beside the cell (a
+   button cannot sit inside the cell's own button), shown on hover and on
+   keyboard focus. Touch screens drill into the day and select instead. */
+@layer components {
+  .cal-cell {
+    @apply relative flex min-h-0;
+  }
+  .cal-cell > .cal-day {
+    @apply w-full flex-1;
+  }
+  .cal-atelier {
+    @apply absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full border-0 opacity-0;
+    z-index: 2;
+    background: rgba(16, 15, 13, 0.72);
+    color: #fff;
+    cursor: pointer;
+    transition: opacity 120ms ease;
+  }
+  .cal-atelier svg {
+    @apply h-3 w-3;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .cal-cell:hover .cal-atelier,
+  .cal-atelier:focus-visible {
+    opacity: 1;
+  }
+  @media (hover: none) {
+    .cal-atelier {
+      display: none;
+    }
+  }
+}

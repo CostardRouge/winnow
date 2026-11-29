@@ -36,6 +36,7 @@ export default function ViewerActions({
   onGeocode,
   onGeotag,
   onCorrectTime,
+  onOpenInAtelier,
   onMl,
   onDelete,
   onTag,
@@ -60,6 +61,9 @@ export default function ViewerActions({
   onGeotag?: () => void;
   /** Optional: correct a wrong camera clock (CaptureTimeModal, key T). */
   onCorrectTime?: () => void;
+  /** Optional: hand this media to Atelier (AtelierHandoffModal). Omitted when
+   * the instance has no ATELIER_URL. */
+  onOpenInAtelier?: () => void;
   /** Optional: (re)run the ML analysis (faces + OCR) on this media. */
   onMl?: () => void;
   onDelete?: () => void;
@@ -280,6 +284,19 @@ export default function ViewerActions({
                 }}
               >
                 <span className="vbar-menu-ic">◷</span> Correct capture time…
+              </button>
+            )}
+            {onOpenInAtelier && (
+              <button
+                type="button"
+                role="menuitem"
+                className="vbar-menu-item"
+                onClick={() => {
+                  onOpenInAtelier();
+                  close();
+                }}
+              >
+                <span className="vbar-menu-ic">↗</span> Open in Atelier…
               </button>
             )}
             {onMl && (

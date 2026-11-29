@@ -45,6 +45,9 @@ test("self-service prefixes are viewer even when mutating", () => {
   assert.equal(requiredRole("POST", "/api/auth/logout"), "viewer");
   assert.equal(requiredRole("PATCH", "/api/auth/me"), "viewer");
   assert.equal(requiredRole("PUT", "/api/apps/atelier/docs/trip-1"), "viewer");
+  // A hand-off to Atelier is a read plus a row of one's own (migration 0063).
+  assert.equal(requiredRole("POST", "/api/handoffs"), "viewer");
+  assert.equal(requiredRole("POST", "/api/handoffs/0b8c8f9e-2a1d-4c3e-9f6a-1b2c3d4e5f60/claim"), "viewer");
 });
 
 // The Gallery (finalized masters, curation off) offers these four from its

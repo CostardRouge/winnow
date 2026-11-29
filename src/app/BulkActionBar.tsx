@@ -39,6 +39,7 @@ export default function BulkActionBar({
   onSetDevice,
   onExempt,
   onCorrectTime,
+  onOpenInAtelier,
   onMl,
   onDelete,
 }: {
@@ -85,6 +86,9 @@ export default function BulkActionBar({
    * wrong (CaptureTimeModal, migration 0061). Omitted when the host surface
    * doesn't offer it. */
   onCorrectTime?: () => void;
+  /** Hand the selection to Atelier (AtelierHandoffModal, migration 0063).
+   * Omitted when the instance has no ATELIER_URL. */
+  onOpenInAtelier?: () => void;
   /** (Re)run the ML analysis (faces + OCR) on the selection. Omitted when the
    * host surface doesn't offer it. */
   onMl?: () => void;
@@ -202,6 +206,18 @@ export default function BulkActionBar({
             icon: "◷",
             disabled: none,
             onSelect: onCorrectTime,
+          } as MenuItem,
+        ]
+      : []),
+    ...(onOpenInAtelier
+      ? [
+          {
+            key: "atelier",
+            label: "Open in Atelier…",
+            hint: "Develop, Studio or Trips, in a new tab",
+            icon: "↗",
+            disabled: none,
+            onSelect: onOpenInAtelier,
           } as MenuItem,
         ]
       : []),

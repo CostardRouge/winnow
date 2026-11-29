@@ -23,6 +23,7 @@ import {
 } from "./registry";
 import { imageSize } from "./imageSize";
 import { BRIDGE_VERSION, bridgeLabel, extensionFileName } from "./bridgeVersion";
+import { HANDOFF_TOOLS, MAX_HANDOFF_ASSETS, handoffUrl } from "../handoffRules";
 
 // ---------------------------------------------------------------------------
 // The HTTP client the commands call through.
@@ -1173,6 +1174,72 @@ export function winnowCommands(client: WinnowClient): CommandSpec[] {
       },
       async run(p) {
         return client.json("POST", "/api/favourites", { ids: p.ids, favourite: p.favourite });
+      },
+    },
+
+    {
+      id: "atelier.handoff",
+      title: "Open in Atelier",
+      description:
+        "Hand media to Atelier, the editing app — the UI's \"Open in Atelier…\" (POST /api/handoffs, docs/ATELIER-HANDOFF.md). Name either `ids` (a selection) or a `folder` with `scope` all / picks / favourites. Answers a `link` for the PERSON to open in their browser: you cannot open Atelier yourself, and the link only works for the account this token belongs to. `tool` suggests where it lands (develop for photos and RAW, studio for video, roadtrip for a day or a span, ask to let Atelier ask); Atelier asks the person to confirm. Writes nothing to the library: a hand-off is a row of this account's own. Use `continueWith` (a handoff_id from the folder's \"In Atelier\" documents, GET /api/handoffs?session_id=) to add to a document already started rather than start a new one.",
+      available: async () => {
+        const st = await client.json<{ enabled: boolean }>("GET", "/api/handoffs/status");
+        return st.enabled
+          ? true
+          : "Atelier is not set up on this instance (ATELIER_URL is empty on the server)";
+      },
+      params: {
+        ids: {
+          type: "numbers",
+          integer: true,
+          min: 1,
+          maxItems: MAX_HANDOFF_ASSETS,
+          optional: true,
+          description: "Asset ids, in the order Atelier should lay them out",
+        },
+        folder: { type: "number", integer: true, min: 1, optional: true, description: "A folder (session) id, instead of ids" },
+        scope: {
+          type: "string",
+          enum: ["all", "picks", "favourites"],
+          optional: true,
+          description: "With `folder`: all of it (default), its picks, or its ♥",
+        },
+        tool: { type: "string", enum: HANDOFF_TOOLS, optional: true, description: "Where it should land; ask by default" },
+        continueWith: {
+          type: "string",
+          optional: true,
+          description: "A handoff_id whose Atelier document this one adds to",
+        },
+      },
+      async run(p) {
+        const ids = p.ids as number[] | undefined;
+        const folder = p.folder as number | undefined;
+        if ((ids == null) === (folder == null)) throw new CommandError("invalid", "give either ids or folder");
+        const scope = (p.scope as string | undefined) ?? "all";
+        const body: Record<string, unknown> =
+          folder != null
+            ? { session_id: folder, scope: scope === "all" ? "session" : scope }
+            : { asset_ids: ids, scope: ids?.length === 1 ? "asset" : "selection" };
+        body.tool_hint = (p.tool as string | undefined) ?? "ask";
+        if (p.continueWith) body.continues = p.continueWith;
+        const [made, st] = await Promise.all([
+          client.json<{ id: string; count: number; skipped: number }>("POST", "/api/handoffs", body),
+          client.json<{ atelier_url: string | null; cors_allowed: boolean }>("GET", "/api/handoffs/status"),
+        ]);
+        if (!st.atelier_url) throw new CommandError("unavailable", "Atelier is not set up on this instance");
+        return {
+          handoff_id: made.id,
+          count: made.count,
+          skipped: made.skipped,
+          link: handoffUrl(st.atelier_url, new URL(client.base).host, made.id),
+          ...(st.cors_allowed
+            ? {}
+            : {
+                warning:
+                  "Atelier's origin is not in CORS_ALLOWED_ORIGINS on this instance: Atelier will open but cannot read the hand-off until an admin adds it.",
+              }),
+          note: "Give the person this link to open in their browser; Atelier asks them to confirm before it builds anything.",
+        };
       },
     },
   ];

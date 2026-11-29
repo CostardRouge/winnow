@@ -9,6 +9,26 @@ were given after the fact to the history's turning points.
 
 ## [Unreleased]
 
+### Added
+
+- Open in Atelier: a photo or a video in the viewer (⋯ More), or a selection from the selection bar of the Gallery
+  and of a session, can be handed to Atelier, the editing app, in a new tab. A dialog says what will travel, suggests
+  Develop, Studio, Trips or "let Atelier ask" (a tool that cannot take these media is greyed with the reason), and
+  checks what Winnow can know first: that Atelier may call this instance back, whether a finished edit can come back
+  from your account, and which media have no proxy yet. The link names this instance and the hand-off, never a file
+  or a folder. Offered once the instance sets `ATELIER_URL`; Atelier needs its own update to open these links.
+- Open a whole session in Atelier from its ⋯ menu — all of it, its picks or its ♥ — and add to a document already
+  started from that session ("Add to «Noosa edits»", with how many media it does not have yet) instead of starting a
+  new one.
+- An "In Atelier" band on a session lists what it became in Atelier: each document with how many media were sent and
+  how many finished edits came back, a link to open it, hand-offs not opened yet (which can be forgotten), and how
+  many documents other people made from it. The viewer lists the Atelier documents a frame is in.
+- Open in Atelier from a folder's card in the Incoming list, and from a day of the calendar (the corner button that
+  appears on a day with media). Documents started in Atelier itself also show in a session's "In Atelier" band once
+  Atelier reports them, and a document made from several folders shows on each of them.
+- Agents: `atelier.handoff` hands media, or a folder's all / picks / ♥, to Atelier and answers the link to open (the
+  agent bridge is now v3).
+
 ### Fixed
 
 - Culling a burst frame by frame: in the viewer, a pick, reject, stars, ♥ or tag given to a frame chosen in the

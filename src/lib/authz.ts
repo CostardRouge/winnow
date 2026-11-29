@@ -77,8 +77,11 @@ const ADMIN_ONLY_PREFIXES = [
 // password, checked by the route itself, not the role). A client app's
 // document bucket (/api/apps/…, migration 0041) is the same kind of thing:
 // rows are scoped to user_id by the route, so a viewer owns its trips
-// without being able to touch the library.
-const SELF_SERVICE_PREFIXES = ["/api/auth/logout", "/api/auth/me", "/api/apps"];
+// without being able to touch the library. A hand-off to Atelier
+// (/api/handoffs, migration 0063) too: it is a READ of the library plus a row
+// of the caller's own — a viewer may open its media in Atelier, and only the
+// upload of a finished edit, an ordinary library write, needs an editor.
+const SELF_SERVICE_PREFIXES = ["/api/auth/logout", "/api/auth/me", "/api/apps", "/api/handoffs"];
 
 const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 

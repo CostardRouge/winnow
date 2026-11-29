@@ -28,13 +28,15 @@ import ViewerActions from "../ViewerActions";
 import BulkActionBar from "../BulkActionBar";
 import GeotagRecapModal from "../GeotagRecapModal";
 import CaptureTimeModal from "../CaptureTimeModal";
+import { useAtelierHandoff } from "../useAtelierHandoff";
+import { InAtelierLine } from "../InAtelier";
 import { applyMoved, type CorrectionMode } from "@/lib/captureCorrectionTypes";
 import DevicePickerModal, {
   applyDeviceChange,
   deviceSelectionCounts,
 } from "../DevicePickerModal";
 import type { PickedLocation } from "../LocationPickerModal";
-import { fetchJson } from "@/lib/fetchJson";
+import { fetchAllPages, fetchJson } from "@/lib/fetchJson";
 import {
   deleteAssets,
   downloadAssetOriginal,
@@ -790,6 +792,9 @@ export default function GalleryShell({
     ids: number[];
     mode: CorrectionMode;
   } | null>(null);
+  // "Open in Atelier…" (docs/ATELIER-HANDOFF.md): `open` is undefined while
+  // the instance has no ATELIER_URL, which hides the entry everywhere.
+  const atelier = useAtelierHandoff();
   const [deviceFlow, setDeviceFlow] = useState<{
     ids: number[];
     withoutBody: number;
@@ -1165,6 +1170,36 @@ export default function GalleryShell({
     usesGalleryData: true,
     render: () => renderGalleryMain("map"),
   };
+  // "Open this day in Atelier…" from a calendar cell: every file of that
+  // capture day under the calendar's own filters (pairs unfolded — Develop
+  // wants the RAW), read whole and handed to the dialog as a `day`.
+  const openDayInAtelier = useCallback(
+    async (query: string, date: string) => {
+      const qs = new URLSearchParams(query);
+      qs.set("date_from", date);
+      qs.set("date_to", date);
+      for (const k of ["collapse", "cursor"]) qs.delete(k);
+      try {
+        const rows = await fetchAllPages<{ id: number }>(`/api/assets?${qs.toString()}`);
+        const day = new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", {
+          weekday: "short",
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+          timeZone: "UTC",
+        });
+        atelier.open?.(
+          rows.map((r) => r.id),
+          "day",
+          `The day ${day}`,
+        );
+      } catch (e) {
+        setNotice(`Could not read ${date}: ${(e as Error).message}`);
+      }
+    },
+    [atelier.open],
+  );
+
   // Calendar shares the Filters/Browse aside but fetches its own per-day
   // aggregates (not the item feed), so it's `usesFilters`, not `usesGalleryData`.
   const calendarView: SectionView = {
@@ -1175,6 +1210,7 @@ export default function GalleryShell({
       <CalendarView
         query={ctx.query}
         onOpenDate={showDateInGrid}
+        onOpenInAtelier={atelier.open ? (date) => void openDayInAtelier(ctx.query, date) : undefined}
         filterCount={activeFilterCount}
         onClearFilters={clearAllFilters}
       />
@@ -1296,10 +1332,12 @@ export default function GalleryShell({
           onRegenerate={() => regenerateSelection([...selected])}
           onGeocode={() => geocodeSelection([...selected])}
           onCorrectTime={() => setCaptureFlow({ ids: [...selected], mode: "shift" })}
+          onOpenInAtelier={atelier.open && (() => atelier.open?.([...selected], "selection"))}
           onMl={() => mlSelection([...selected])}
         />
       )}
 
+      {atelier.modal}
       {captureFlow && (
         <CaptureTimeModal
           ids={captureFlow.ids}
@@ -1469,6 +1507,7 @@ export default function GalleryShell({
                 </div>
               )}
               <SimilarStrip assetId={it.id} />
+              <InAtelierLine assetId={it.id} />
             </>
           )}
           renderActions={
@@ -1483,6 +1522,7 @@ export default function GalleryShell({
                     onRegenerate={() => regenerateSelection([it.id])}
                     onGeocode={() => geocodeSelection([it.id])}
                     onCorrectTime={() => setCaptureFlow({ ids: [it.id], mode: "shift" })}
+                    onOpenInAtelier={atelier.open && (() => atelier.open?.([it.id], "asset"))}
                     onMl={() => mlSelection([it.id])}
                   />
                 )
@@ -1501,6 +1541,7 @@ export default function GalleryShell({
                     onGeocode={() => geocodeSelection([it.id])}
                     onGeotag={() => geotagSelection([it.id])}
                     onCorrectTime={() => setCaptureFlow({ ids: [it.id], mode: "shift" })}
+                    onOpenInAtelier={atelier.open && (() => atelier.open?.([it.id], "asset"))}
                     onMl={() => mlSelection([it.id])}
                     onDelete={async () => {
                       // A burst frame the feed does not hold leaves the list as

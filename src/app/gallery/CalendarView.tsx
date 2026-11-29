@@ -59,6 +59,7 @@ function nowMonth() {
 export default function CalendarView({
   query,
   onOpenDate,
+  onOpenInAtelier,
   filterCount = 0,
   onClearFilters,
 }: {
@@ -66,6 +67,10 @@ export default function CalendarView({
   query: string;
   /** Drill into a single day — the host applies it as a date filter + Grid. */
   onOpenDate: (date: string) => void;
+  /** Hand a day's media to Atelier (docs/ATELIER-HANDOFF.md). Omitted when
+   *  the instance has no ATELIER_URL. A pointer and the keyboard reach it; a
+   *  touch screen drills into the day and selects from the grid instead. */
+  onOpenInAtelier?: (date: string) => void;
   /** How many filter dimensions currently narrow the library (0 = none). Lets
    *  the calendar say when what it shows is a filtered subset, and explain an
    *  empty month that the filters caused. */
@@ -296,34 +301,48 @@ export default function CalendarView({
                 const outside = cell.getUTCMonth() !== month.m;
                 const has = Boolean(info);
                 return (
-                  <button
-                    key={iso}
-                    type="button"
-                    className={`cal-day${outside ? " is-outside" : ""}${
-                      has ? " has-media" : ""
-                    }${iso === todayIso ? " is-today" : ""}`}
-                    disabled={!has}
-                    onClick={() => info && onOpenDate(iso)}
-                    title={
-                      has
-                        ? `${info!.count} item${info!.count === 1 ? "" : "s"} on ${iso}`
-                        : iso
-                    }
-                  >
-                    {info && (
-                      <LazyImage
-                        className="cal-thumb"
-                        src={`/api/assets/${info.cover_id}/thumb`}
-                        rootMargin="200px"
-                      />
+                  <div key={iso} className="cal-cell">
+                    <button
+                      type="button"
+                      className={`cal-day${outside ? " is-outside" : ""}${
+                        has ? " has-media" : ""
+                      }${iso === todayIso ? " is-today" : ""}`}
+                      disabled={!has}
+                      onClick={() => info && onOpenDate(iso)}
+                      title={
+                        has
+                          ? `${info!.count} item${info!.count === 1 ? "" : "s"} on ${iso}`
+                          : iso
+                      }
+                    >
+                      {info && (
+                        <LazyImage
+                          className="cal-thumb"
+                          src={`/api/assets/${info.cover_id}/thumb`}
+                          rootMargin="200px"
+                        />
+                      )}
+                      <span className="cal-day-num">
+                        {outside
+                          ? `${MONTHS[cell.getUTCMonth()].slice(0, 3)} ${cell.getUTCDate()}`
+                          : cell.getUTCDate()}
+                      </span>
+                      {info && <span className="cal-day-count">{info.count}</span>}
+                    </button>
+                    {has && onOpenInAtelier && (
+                      <button
+                        type="button"
+                        className="cal-atelier"
+                        aria-label={`Open ${iso} in Atelier…`}
+                        title={`Open ${info!.count} item${info!.count === 1 ? "" : "s"} of ${iso} in Atelier…`}
+                        onClick={() => onOpenInAtelier(iso)}
+                      >
+                        <svg viewBox="0 0 14 14" aria-hidden="true">
+                          <path d="M5 2.5h6.5V9M11.5 2.5L3 11" />
+                        </svg>
+                      </button>
                     )}
-                    <span className="cal-day-num">
-                      {outside
-                        ? `${MONTHS[cell.getUTCMonth()].slice(0, 3)} ${cell.getUTCDate()}`
-                        : cell.getUTCDate()}
-                    </span>
-                    {info && <span className="cal-day-count">{info.count}</span>}
-                  </button>
+                  </div>
                 );
               })}
             </div>
