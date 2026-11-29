@@ -5,9 +5,14 @@
 //     spot — so a fresh install never needs a CLI detour;
 //   * login  (normal life): username + password → session cookie, then back to
 //     the page the visit was headed to (?next=, path-only).
+// When the instance knows Sésame, its button comes FIRST and the password is
+// « another way in » below it — the house's pattern B (Sésame's
+// docs/sign-in-button.md): Sésame is the door, the password the way back on
+// the day Sésame is down.
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Brand, Spinner } from "../ui";
+import { SesameButton } from "./SesameButton";
 import { SESAME_ERRORS, type SesameError } from "@/lib/sesameMessages";
 
 type Mode = "loading" | "login" | "setup";
@@ -29,6 +34,7 @@ export default function LoginForm() {
   const [sesame, setSesame] = useState(false);
 
   const [mode, setMode] = useState<Mode>("loading");
+  const withSesame = mode === "login" && sesame;
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
@@ -110,6 +116,19 @@ export default function LoginForm() {
           </>
         )}
 
+        {/* Sésame first, once this instance knows it. A plain link: the round
+            trip is a full navigation, never a fetch. An account must have
+            linked Sésame once from a password session (account menu → Link
+            Sésame); until then the callback comes back here with ?sesame=unlinked,
+            which says so under the button. */}
+        {withSesame && (
+          <>
+            <SesameButton href={`/api/auth/sesame/login?next=${encodeURIComponent(next)}`} size="lg" wide />
+            {sesameMessage && <div className="login-error">{sesameMessage}</div>}
+            <div className="login-or">or another way in</div>
+          </>
+        )}
+
         <label className="login-label" htmlFor="login-username">
           Username
         </label>
@@ -173,12 +192,11 @@ export default function LoginForm() {
           </>
         )}
 
-        {(error || (mode === "login" && sesameMessage)) && (
-          <div className="login-error">{error || sesameMessage}</div>
-        )}
+        {error && <div className="login-error">{error}</div>}
 
+        {/* The password's button steps back to secondary when Sésame leads. */}
         <button
-          className="btn btn-primary login-submit"
+          className={withSesame ? "btn login-submit" : "btn btn-primary login-submit"}
           type="submit"
           disabled={busy || mode === "loading"}
         >
@@ -191,20 +209,6 @@ export default function LoginForm() {
           )}
         </button>
 
-        {/* A second door, once this instance knows Sésame and the account has
-            linked it (account menu → Link Sésame). A plain link: the round
-            trip is a full navigation, never a fetch. */}
-        {mode === "login" && sesame && (
-          <>
-            <div className="login-or">or</div>
-            <a
-              className="btn login-submit"
-              href={`/api/auth/sesame/login?next=${encodeURIComponent(next)}`}
-            >
-              Sign in with Sésame
-            </a>
-          </>
-        )}
       </form>
     </div>
   );

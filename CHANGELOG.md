@@ -9,6 +9,15 @@ were given after the fact to the history's turning points.
 
 ## [Unreleased]
 
+### Changed
+
+- When Winnow is connected to Sésame, the sign-in page now leads with « Sign in with Sésame », the same button
+  every app of the house shows (Sésame's ink plate with its arch; paper in the dark theme). The username and password
+  stay below it as « another way in », for the day Sésame is down; an instance without Sésame shows the password
+  form as before.
+- A sign-in through Sésame that comes back badly now says so in the same words as every other app of the house, right
+  under the button.
+
 ## [1.3.0] - 2026-11-29 — Wheat
 
 ### Added
