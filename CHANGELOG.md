@@ -18,6 +18,12 @@ were given after the fact to the history's turning points.
 - A sign-in through Sésame that comes back badly now says so in the same words as every other app of the house, right
   under the button.
 
+### Security
+
+- Next.js is updated to 16.4.6, which closes seven moderate security advisories in 16.4.3 (cache entries
+  leaking or poisoned across visitors, HttpOnly cookies exposed on Edge routes, an SVG check bypassed in image
+  optimisation, responses mixed between clients when forwarded).
+
 ## [1.3.0] - 2026-11-29 — Wheat
 
 ### Added
