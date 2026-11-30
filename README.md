@@ -73,7 +73,7 @@ How it works:
   `/api/health` (Docker healthcheck) stay public.
 * **Sésame** (the portfolio's sign-in, OpenID Connect — `SESAME_ISSUER`,
   `SESAME_CLIENT_ID`, `SESAME_CLIENT_SECRET`): `/login` leads with « Sign in
-  with Sésame », the password below it. An account links its Sésame identity
+  with Sésame », the password behind « use a password instead ». An account links its Sésame identity
   once, from a password session (account menu → Link Sésame); it is never
   matched by email. **`PASSWORD_LOGIN_ENABLED=false`** makes Sésame the only
   door: `/login` sends a visit straight to Sésame (it shows the button alone

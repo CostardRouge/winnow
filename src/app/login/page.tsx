@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { usersExist } from "@/lib/auth";
 import { config } from "@/lib/config";
+import { APP_VERSION } from "@/lib/version";
 import { SIGNED_OUT_PARAM, type LoginDoors, straightToSesame } from "@/lib/loginDoors";
 import { safeNext } from "@/lib/sesameFlow";
 import LoginForm from "./LoginForm";
@@ -34,7 +35,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return (
     // Suspense: LoginForm reads useSearchParams (the ?next= return path).
     <Suspense>
-      <LoginForm doors={doors} />
+      <LoginForm doors={doors} version={APP_VERSION} />
     </Suspense>
   );
 }

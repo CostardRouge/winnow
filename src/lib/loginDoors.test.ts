@@ -2,7 +2,7 @@
 // PASSWORD_LOGIN_ENABLED and Sésame are on or off. Pure, no database.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { sesameOnly, straightToSesame } from "./loginDoors";
+import { passwordFields, sesameOnly, straightToSesame } from "./loginDoors";
 import { SESAME_ERRORS, UNLINKED_WITHOUT_PASSWORD, sesameMessage } from "./sesameMessages";
 
 const both = { password: true, sesame: true };
@@ -39,6 +39,17 @@ test("after a failed round trip the page is drawn, or it would loop", () => {
 
 test("a fresh install keeps its setup form whatever the doors", () => {
   assert.equal(straightToSesame(sesameAlone, { ...plain, setupNeeded: true }), false);
+});
+
+test("the password fields: shown alone, behind a link beside Sésame, or not at all", () => {
+  const closed = { setup: false, opened: false };
+  assert.equal(passwordFields(passwordAlone, closed), "shown", "no Sésame: the password is the door");
+  assert.equal(passwordFields(both, closed), "link", "Sésame leads, the password waits behind a link");
+  assert.equal(passwordFields(both, { setup: false, opened: true }), "shown");
+  assert.equal(passwordFields(sesameAlone, closed), "none");
+  assert.equal(passwordFields(sesameAlone, { setup: false, opened: true }), "none", "a link cannot reopen a closed door");
+  for (const doors of [both, sesameAlone, passwordAlone])
+    assert.equal(passwordFields(doors, { setup: true, opened: false }), "shown", "the first-run form always shows");
 });
 
 test("unlinked never points at a password form that is not there", () => {

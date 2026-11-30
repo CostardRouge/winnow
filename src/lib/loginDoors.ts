@@ -23,6 +23,23 @@ export function sesameOnly(doors: LoginDoors): boolean {
 }
 
 /**
+ * How /login offers the username/password fields: `shown` (the first-run
+ * setup form, or an instance with no Sésame — the password is the door),
+ * `link` (Sésame leads and the password stays « another way in »: a
+ * « use a password instead » link opens the fields, or they are already open),
+ * `none` (Sésame is the only door). The setup form always shows: with no
+ * account there is nobody Sésame could sign in.
+ */
+export function passwordFields(
+  doors: LoginDoors,
+  page: { setup: boolean; opened: boolean },
+): "shown" | "link" | "none" {
+  if (page.setup || !doors.sesame) return "shown";
+  if (!doors.password) return "none";
+  return page.opened ? "shown" : "link";
+}
+
+/**
  * Whether /login sends this visit straight to Sésame instead of drawing a
  * page. `setupNeeded` is asked last by the caller (it costs a query), so it
  * may be omitted while the other answers already say no.

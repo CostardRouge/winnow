@@ -3,20 +3,24 @@
 // Sign-in / first-run form. Two modes on one screen, decided by the server:
 //   * setup  (no account exists yet): create the first admin, signed in on the
 //     spot — so a fresh install never needs a CLI detour;
-//   * login  (normal life): username + password → session cookie, then back to
-//     the page the visit was headed to (?next=, path-only).
-// When the instance knows Sésame, its button comes FIRST and the password is
-// « another way in » below it — the house's pattern B (Sésame's
-// docs/sign-in-button.md): Sésame is the door, the password the way back on
-// the day Sésame is down. With PASSWORD_LOGIN_ENABLED=false (pattern A) the
-// form is gone: this page is only reached after a sign-out or a failed round
-// trip (page.tsx sends every other visit straight to Sésame) and shows the
-// button alone. The setup form is the exception: it shows whatever the doors.
+//   * login  (normal life): back to the page the visit was headed to (?next=,
+//     path-only) once signed in.
+// When the instance knows Sésame, its button is the door and the password is
+// « another way in » behind a « use a password instead » link — the house's
+// pattern B (Sésame's docs/sign-in-button.md), kept for the day Sésame is
+// down. With PASSWORD_LOGIN_ENABLED=false (pattern A) there is no password at
+// all: this page is only reached after a sign-out or a failed round trip
+// (page.tsx sends every other visit straight to Sésame). The setup form is the
+// exception: it shows whatever the doors (lib/loginDoors.ts).
+//
+// The look is option A of the sign-in lab (2026-11-30, docs/memory/frontend.md):
+// no card, the sieve on the paper beside « Winnow » upright, ONE sentence that
+// says where the person stands, the button, the version at the foot.
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Brand, Spinner } from "../ui";
+import { SieveGlyph, Spinner } from "../ui";
 import { SesameButton } from "./SesameButton";
-import { SIGNED_OUT_PARAM, type LoginDoors, sesameOnly } from "@/lib/loginDoors";
+import { SIGNED_OUT_PARAM, type LoginDoors, passwordFields } from "@/lib/loginDoors";
 import { sesameMessage } from "@/lib/sesameMessages";
 
 type Mode = "loading" | "login" | "setup";
@@ -27,7 +31,7 @@ function safeNext(raw: string | null): string {
   return raw;
 }
 
-export default function LoginForm({ doors }: { doors: LoginDoors }) {
+export default function LoginForm({ doors, version }: { doors: LoginDoors; version: string }) {
   const router = useRouter();
   const params = useSearchParams();
   const next = safeNext(params.get("next"));
@@ -38,9 +42,8 @@ export default function LoginForm({ doors }: { doors: LoginDoors }) {
   const [mode, setMode] = useState<Mode>("loading");
   // Sésame's button: never on the first-run form (no account to sign in yet).
   const withSesame = doors.sesame && mode !== "setup";
-  // The username/password fields: gone when Sésame is the only door, except
-  // to create the first administrator.
-  const withPassword = mode === "setup" || !sesameOnly(doors);
+  const [opened, setOpened] = useState(false);
+  const fields = passwordFields(doors, { setup: mode === "setup", opened });
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
@@ -102,42 +105,56 @@ export default function LoginForm({ doors }: { doors: LoginDoors }) {
   }
 
   return (
-    <div className="login-shell">
-      <form className="login-card" onSubmit={submit}>
-        <div className="login-brand">
-          <Brand />
-        </div>
-        {mode === "setup" ? (
-          <>
-            <h1 className="login-title">Welcome</h1>
-            <p className="login-sub">
-              No account exists yet — create the administrator to get started.
-            </p>
-          </>
-        ) : (
-          <>
-            <h1 className="login-title">Sign in</h1>
-            <p className="login-sub">
-              {signedOut ? "You are signed out of Winnow." : "Your shared library, your own account."}
-            </p>
-          </>
-        )}
+    <main className="signin">
+      <form className="signin-col" onSubmit={submit}>
+        <h1 className="signin-lockup">
+          <SieveGlyph size={30} tone="paper" />
+          <span>Winnow</span>
+        </h1>
 
-        {/* Sésame first, once this instance knows it. A plain link: the round
-            trip is a full navigation, never a fetch. An account must have
-            linked Sésame once from a password session (account menu → Link
-            Sésame); until then the callback comes back here with ?sesame=unlinked,
+        {/* Where the person stands — never « Sign in » above a button that
+            already says it. */}
+        <p className="signin-state">
+          {mode === "setup" ? (
+            <>
+              Welcome.
+              <small>No account exists yet. Create the administrator to get started.</small>
+            </>
+          ) : signedOut ? (
+            <>
+              You are signed out.
+              <small>Sign in again to get back to your library.</small>
+            </>
+          ) : (
+            "Sign in to your library."
+          )}
+        </p>
+
+        {/* A plain link: the round trip is a full navigation, never a fetch.
+            An account must have linked Sésame once (account menu → Link
+            Sésame); until then the callback comes back with ?sesame=unlinked,
             which says so under the button. */}
         {withSesame && (
-          <>
-            <SesameButton href={`/api/auth/sesame/login?next=${encodeURIComponent(next)}`} size="lg" wide />
-            {message && <div className="login-error">{message}</div>}
-            {withPassword && <div className="login-or">or another way in</div>}
-          </>
+          <SesameButton href={`/api/auth/sesame/login?next=${encodeURIComponent(next)}`} size="lg" wide />
+        )}
+        {withSesame && message && (
+          <div className="signin-note" role="alert">
+            {message}
+          </div>
         )}
 
-        {withPassword && (
+        {fields === "link" && (
+          <p className="signin-alt">
+            or{" "}
+            <button type="button" onClick={() => setOpened(true)}>
+              use a password instead
+            </button>
+          </p>
+        )}
+
+        {fields === "shown" && (
           <>
+            {withSesame && <div className="login-or">or with a password</div>}
             <label className="login-label" htmlFor="login-username">
               Username
             </label>
@@ -149,6 +166,8 @@ export default function LoginForm({ doors }: { doors: LoginDoors }) {
               autoComplete="username"
               autoCapitalize="none"
               autoCorrect="off"
+              // Opened from the link: the person is here to type.
+              autoFocus={opened}
               required
               disabled={mode === "loading"}
             />
@@ -201,9 +220,13 @@ export default function LoginForm({ doors }: { doors: LoginDoors }) {
               </>
             )}
 
-            {error && <div className="login-error">{error}</div>}
+            {error && (
+              <div className="signin-note" role="alert">
+                {error}
+              </div>
+            )}
 
-            {/* The password's button steps back to secondary when Sésame leads. */}
+            {/* Secondary beside Sésame, the primary action when it is the door. */}
             <button
               className={withSesame ? "btn login-submit" : "btn btn-primary login-submit"}
               type="submit"
@@ -219,8 +242,8 @@ export default function LoginForm({ doors }: { doors: LoginDoors }) {
             </button>
           </>
         )}
-
       </form>
-    </div>
+      <footer className="signin-foot">Winnow {version}</footer>
+    </main>
   );
 }
