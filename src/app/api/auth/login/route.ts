@@ -1,5 +1,7 @@
 // POST /api/auth/login { username, password } → sets the session cookie.
 // Public (cf. lib/authz.ts); lightly throttled against credential guessing.
+// A 403 when the password door is off (PASSWORD_LOGIN_ENABLED=false): hiding
+// the form is not turning it off, so the route refuses too.
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { q } from "@/lib/db";
@@ -12,6 +14,7 @@ import {
   recordLoginFailure,
 } from "@/lib/auth";
 import { json, badRequest, serverError, clientIp, cookieSecure } from "@/lib/api";
+import { config } from "@/lib/config";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +25,8 @@ const Body = z.object({
 
 export async function POST(req: NextRequest) {
   try {
+    if (!config.passwordLogin)
+      return json({ error: "Password sign-in is turned off on this instance — sign in with Sésame." }, 403);
     const parsed = Body.safeParse(await req.json());
     if (!parsed.success) return badRequest("Invalid parameters", parsed.error.issues);
     const username = normalizeUsername(parsed.data.username);

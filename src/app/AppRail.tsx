@@ -170,7 +170,9 @@ function AccountChip({ version }: { version: string }) {
     try {
       await fetch("/api/auth/logout", { method: "POST" });
     } finally {
-      router.replace("/login");
+      // ?signed_out: /login draws its page instead of going straight back to
+      // Sésame, which would sign the person in again (lib/loginDoors.ts).
+      router.replace("/login?signed_out=1");
       router.refresh();
     }
   }

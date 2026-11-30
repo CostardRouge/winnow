@@ -245,7 +245,8 @@ function optionalUrlEnv() {
 
 // --- The schema: one entry per recognized environment variable ------------
 
-const EnvSchema = z
+// Exported for its tests (config.test.ts); everything else reads `config`.
+export const EnvSchema = z
   .object({
     DATABASE_URL: strEnv("postgres://winnow:winnow@localhost:5432/winnow"),
     // Per-PROCESS connection cap: the app and the worker each open their own
@@ -339,6 +340,14 @@ const EnvSchema = z
     SESAME_ISSUER: strEnv(""),
     SESAME_CLIENT_ID: strEnv(""),
     SESAME_CLIENT_SECRET: strEnv(""),
+    // The password door: the form on /login and POST /api/auth/login. false =
+    // Sésame is the only way in (the house's pattern A, Sésame's
+    // docs/sign-in-button.md): /login goes straight to Sésame, the form is gone
+    // and the route answers 403. Accounts keep their passwords, so true again
+    // (the day Sésame is down) restores the door as it was. Refused at boot
+    // without Sésame (cf. superRefine): nobody could sign in. Not this door, so
+    // they stay: the first-run setup form, the invitation and reset links.
+    PASSWORD_LOGIN_ENABLED: boolEnv(true),
 
     // --- Folder picker (Volumes "Add folder") -----------------------------
     // Base directories the server-side folder picker is allowed to browse. The
@@ -556,6 +565,15 @@ const EnvSchema = z
         });
       }
     }
+    // No password and no Sésame: no door left at all.
+    if (!env.PASSWORD_LOGIN_ENABLED && !env.SESAME_ISSUER) {
+      ctx.addIssue({
+        path: ["PASSWORD_LOGIN_ENABLED"],
+        code: z.ZodIssueCode.custom,
+        message:
+          "can be false only when Sésame is configured (SESAME_ISSUER, SESAME_CLIENT_ID, SESAME_CLIENT_SECRET): otherwise nobody could sign in",
+      });
+    }
     if (env.IMMICH_ENABLED && !env.IMMICH_API_KEY) {
       ctx.addIssue({
         path: ["IMMICH_API_KEY"],
@@ -624,6 +642,8 @@ function loadConfig() {
           clientSecret: e.SESAME_CLIENT_SECRET,
         }
       : null,
+    // false = Sésame is the only door (PASSWORD_LOGIN_ENABLED, lib/loginDoors.ts).
+    passwordLogin: e.PASSWORD_LOGIN_ENABLED,
 
     import: {
       inboxDir: e.INBOX_DIR,

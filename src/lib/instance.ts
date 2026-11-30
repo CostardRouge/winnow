@@ -357,8 +357,20 @@ export function describeInstance(): InstanceReport {
     id: "access",
     label: "Access and capabilities",
     blurb:
-      "Who may call this instance from another origin, and whether the most destructive verb is available at all.",
+      "How people sign in, who may call this instance from another origin, and whether the most destructive verb is available at all.",
     fields: [
+      field(
+        "SESAME_ISSUER",
+        "Sésame",
+        c.sesame?.issuer ?? "",
+        "The portfolio's sign-in (OpenID Connect). Empty: no Sign in with Sésame.",
+      ),
+      field(
+        "PASSWORD_LOGIN_ENABLED",
+        "Password sign-in",
+        c.passwordLogin,
+        "Off: Sésame is the only way in, /login goes straight to it and the password route answers 403. Passwords are kept.",
+      ),
       field(
         "CORS_ALLOWED_ORIGINS",
         "Trusted client origins",
