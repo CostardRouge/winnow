@@ -225,30 +225,44 @@ export function Brand({ compact = false }: { compact?: boolean }) {
   return (
     <span className="brand">
       <span className="brand-mark" aria-hidden>
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-          <path
-            d="M12.9 3.6V20.4"
-            stroke="currentColor"
-            strokeWidth="1.2"
-            strokeLinecap="round"
-            opacity="0.45"
-          />
-          <g fill="currentColor" opacity="0.68">
-            <circle cx="4.2" cy="6.3" r="1.5" />
-            <circle cx="9" cy="6.3" r="1.5" />
-            <circle cx="4.2" cy="12" r="1.5" />
-            <circle cx="9" cy="12" r="1.5" />
-            <circle cx="4.2" cy="17.7" r="1.5" />
-            <circle cx="9" cy="17.7" r="1.5" />
-          </g>
-          <g fill="currentColor">
-            <circle cx="18.7" cy="8.5" r="2.5" />
-            <circle cx="18.7" cy="15.5" r="2.5" />
-          </g>
-        </svg>
+        <SieveGlyph />
       </span>
       {!compact && <span className="brand-word">Winnow</span>}
     </span>
+  );
+}
+
+/**
+ * The sieve alone, for `Brand`'s pill (`tone="pill"`: everything in
+ * `currentColor`, at the pill's raised opacities — see `Brand` above) or drawn
+ * straight on the paper (`tone="paper"`: the mass and the screen in ink at the
+ * paper icons' opacities, the two grains that make it through in vermillion —
+ * the sign-in page's lockup, the one place the mark stands without its pill).
+ */
+export function SieveGlyph({ size = 22, tone = "pill" }: { size?: number; tone?: "pill" | "paper" }) {
+  const paper = tone === "paper";
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path
+        d="M12.9 3.6V20.4"
+        stroke="currentColor"
+        strokeWidth={paper ? 1.4 : 1.2}
+        strokeLinecap="round"
+        opacity={paper ? 0.32 : 0.45}
+      />
+      <g fill="currentColor" opacity={paper ? 0.5 : 0.68}>
+        <circle cx="4.2" cy="6.3" r="1.5" />
+        <circle cx="9" cy="6.3" r="1.5" />
+        <circle cx="4.2" cy="12" r="1.5" />
+        <circle cx="9" cy="12" r="1.5" />
+        <circle cx="4.2" cy="17.7" r="1.5" />
+        <circle cx="9" cy="17.7" r="1.5" />
+      </g>
+      <g fill={paper ? "var(--color-accent)" : "currentColor"}>
+        <circle cx="18.7" cy="8.5" r="2.5" />
+        <circle cx="18.7" cy="15.5" r="2.5" />
+      </g>
+    </svg>
   );
 }
 

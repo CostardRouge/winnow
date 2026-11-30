@@ -17,6 +17,13 @@ were given after the fact to the history's turning points.
   form back, for the day Sésame is down. Winnow refuses to start with it off and Sésame not configured, so an instance
   can never be left without a door. Link every account to Sésame (account menu → Link Sésame) before you turn it off.
 
+### Changed
+
+- A calmer sign-in page: no card and no big « Sign in » heading any more. The sieve and « Winnow » sit on the paper,
+  one sentence says where you stand (« You are signed out. » after signing out), then the Sésame button. When the
+  password is still allowed, it waits behind « use a password instead » rather than filling the page. A failed
+  sign-in is shown in a framed note, and the page shows Winnow's version at the foot.
+
 ### Fixed
 
 - Atelier no longer refuses Winnow's thumbnails after you browsed the same folder here: opening a hand-off of a
