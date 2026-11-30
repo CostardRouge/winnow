@@ -22,8 +22,12 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    // `sesame`: whether /login offers "Sign in with Sésame" (lib/sesame.ts).
-    return json({ setupNeeded: !(await usersExist()), sesame: Boolean(config.sesame) });
+    // `sesame` / `password`: the doors /login offers (lib/loginDoors.ts).
+    return json({
+      setupNeeded: !(await usersExist()),
+      sesame: Boolean(config.sesame),
+      password: config.passwordLogin,
+    });
   } catch (err) {
     return serverError(err);
   }

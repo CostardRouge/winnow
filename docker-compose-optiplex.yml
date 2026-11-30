@@ -66,6 +66,9 @@ x-winnow-env: &winnow-env
   SESAME_ISSUER: ${SESAME_ISSUER:-}
   SESAME_CLIENT_ID: ${SESAME_CLIENT_ID:-}
   SESAME_CLIENT_SECRET: ${SESAME_CLIENT_SECRET:-}
+  # false = Sésame is the only door (needs the three above); true brings the
+  # password form back, e.g. the day Sésame is down.
+  PASSWORD_LOGIN_ENABLED: ${PASSWORD_LOGIN_ENABLED:-true}
   # S3 / MinIO — used only if STORAGE_DRIVER=s3.
   S3_ENDPOINT: ${S3_ENDPOINT:-http://minio:9000}
   S3_REGION: ${S3_REGION:-us-east-1}

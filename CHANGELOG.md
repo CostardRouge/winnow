@@ -9,6 +9,14 @@ were given after the fact to the history's turning points.
 
 ## [Unreleased]
 
+### Added
+
+- Sésame can be the only way into Winnow: set `PASSWORD_LOGIN_ENABLED=false` and opening Winnow takes you straight to
+  Sésame's sign-in, with no Winnow page on the way. After you sign out, or when a sign-in through Sésame comes back
+  badly, the page shows the Sésame button alone. Passwords are kept, not erased: setting it back to `true` brings the
+  form back, for the day Sésame is down. Winnow refuses to start with it off and Sésame not configured, so an instance
+  can never be left without a door. Link every account to Sésame (account menu → Link Sésame) before you turn it off.
+
 ### Fixed
 
 - Atelier no longer refuses Winnow's thumbnails after you browsed the same folder here: opening a hand-off of a

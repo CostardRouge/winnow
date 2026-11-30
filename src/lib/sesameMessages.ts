@@ -12,3 +12,17 @@ export const SESAME_ERRORS = {
   disabled: "This Winnow account is disabled.",
 } as const;
 export type SesameError = keyof typeof SESAME_ERRORS;
+
+// `unlinked` when the password door is off (PASSWORD_LOGIN_ENABLED=false):
+// « sign in with your password once » would send the person to a form that is
+// not there. An invitation or reset link (Users) still opens a session, and
+// that session is where Link Sésame lives.
+export const UNLINKED_WITHOUT_PASSWORD =
+  "No Winnow account is linked to this Sésame identity yet. Ask the person who runs Winnow for a sign-in link, open it, then choose Link Sésame in your account menu.";
+
+/** The sentence for `?sesame=<code>`, or null for a code /login does not know. */
+export function sesameMessage(code: string | null, passwordLogin: boolean): string | null {
+  if (!code || !Object.hasOwn(SESAME_ERRORS, code)) return null;
+  if (code === "unlinked" && !passwordLogin) return UNLINKED_WITHOUT_PASSWORD;
+  return SESAME_ERRORS[code as SesameError];
+}

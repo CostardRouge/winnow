@@ -71,6 +71,18 @@ How it works:
   `/api/scan`, `/api/pipeline`, `/api/purge`, …) need `admin`. Only `/login`,
   `/invite/<token>` (the token *is* the credential), the auth handshake and
   `/api/health` (Docker healthcheck) stay public.
+* **Sésame** (the portfolio's sign-in, OpenID Connect — `SESAME_ISSUER`,
+  `SESAME_CLIENT_ID`, `SESAME_CLIENT_SECRET`): `/login` leads with « Sign in
+  with Sésame », the password below it. An account links its Sésame identity
+  once, from a password session (account menu → Link Sésame); it is never
+  matched by email. **`PASSWORD_LOGIN_ENABLED=false`** makes Sésame the only
+  door: `/login` sends a visit straight to Sésame (it shows the button alone
+  after a sign-out or a failed round trip), the password form is gone and
+  `POST /api/auth/login` answers 403. The server refuses to boot with it off
+  and Sésame unset. Passwords are kept, so `true` brings the form back the day
+  Sésame is down; the first-run setup form and the invitation / reset links
+  are not this door and still work — an invited person links Sésame from the
+  session the link opens.
 * **Attribution**: ratings and export jobs record which account made them
   (`ratings.rated_by`, `export_jobs.created_by`).
 * **App tokens**, for a client app that cannot hold the session cookie —

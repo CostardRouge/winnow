@@ -8,12 +8,16 @@
 // When the instance knows Sésame, its button comes FIRST and the password is
 // « another way in » below it — the house's pattern B (Sésame's
 // docs/sign-in-button.md): Sésame is the door, the password the way back on
-// the day Sésame is down.
+// the day Sésame is down. With PASSWORD_LOGIN_ENABLED=false (pattern A) the
+// form is gone: this page is only reached after a sign-out or a failed round
+// trip (page.tsx sends every other visit straight to Sésame) and shows the
+// button alone. The setup form is the exception: it shows whatever the doors.
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Brand, Spinner } from "../ui";
 import { SesameButton } from "./SesameButton";
-import { SESAME_ERRORS, type SesameError } from "@/lib/sesameMessages";
+import { SIGNED_OUT_PARAM, type LoginDoors, sesameOnly } from "@/lib/loginDoors";
+import { sesameMessage } from "@/lib/sesameMessages";
 
 type Mode = "loading" | "login" | "setup";
 
@@ -23,18 +27,20 @@ function safeNext(raw: string | null): string {
   return raw;
 }
 
-export default function LoginForm() {
+export default function LoginForm({ doors }: { doors: LoginDoors }) {
   const router = useRouter();
   const params = useSearchParams();
   const next = safeNext(params.get("next"));
   // ?sesame=… : how the last round trip to Sésame ended (lib/sesameMessages).
-  const sesameError = params.get("sesame");
-  const sesameMessage =
-    sesameError && sesameError in SESAME_ERRORS ? SESAME_ERRORS[sesameError as SesameError] : null;
-  const [sesame, setSesame] = useState(false);
+  const message = sesameMessage(params.get("sesame"), doors.password);
+  const signedOut = params.get(SIGNED_OUT_PARAM) !== null;
 
   const [mode, setMode] = useState<Mode>("loading");
-  const withSesame = mode === "login" && sesame;
+  // Sésame's button: never on the first-run form (no account to sign in yet).
+  const withSesame = doors.sesame && mode !== "setup";
+  // The username/password fields: gone when Sésame is the only door, except
+  // to create the first administrator.
+  const withPassword = mode === "setup" || !sesameOnly(doors);
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
@@ -49,7 +55,6 @@ export default function LoginForm() {
       .then((d) => {
         if (!alive) return;
         setMode(d?.setupNeeded ? "setup" : "login");
-        setSesame(Boolean(d?.sesame));
       })
       .catch(() => {
         if (alive) setMode("login");
@@ -112,7 +117,9 @@ export default function LoginForm() {
         ) : (
           <>
             <h1 className="login-title">Sign in</h1>
-            <p className="login-sub">Your shared library, your own account.</p>
+            <p className="login-sub">
+              {signedOut ? "You are signed out of Winnow." : "Your shared library, your own account."}
+            </p>
           </>
         )}
 
@@ -124,90 +131,94 @@ export default function LoginForm() {
         {withSesame && (
           <>
             <SesameButton href={`/api/auth/sesame/login?next=${encodeURIComponent(next)}`} size="lg" wide />
-            {sesameMessage && <div className="login-error">{sesameMessage}</div>}
-            <div className="login-or">or another way in</div>
+            {message && <div className="login-error">{message}</div>}
+            {withPassword && <div className="login-or">or another way in</div>}
           </>
         )}
 
-        <label className="login-label" htmlFor="login-username">
-          Username
-        </label>
-        <input
-          id="login-username"
-          className="input"
-          value={username}
-          onChange={(e) => setUsername(e.target.value)}
-          autoComplete="username"
-          autoCapitalize="none"
-          autoCorrect="off"
-          required
-          disabled={mode === "loading"}
-        />
-
-        {mode === "setup" && (
+        {withPassword && (
           <>
-            <label className="login-label" htmlFor="login-display">
-              Display name <span className="hint">(optional)</span>
+            <label className="login-label" htmlFor="login-username">
+              Username
             </label>
             <input
-              id="login-display"
+              id="login-username"
               className="input"
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              autoComplete="name"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              autoComplete="username"
+              autoCapitalize="none"
+              autoCorrect="off"
+              required
+              disabled={mode === "loading"}
             />
-          </>
-        )}
 
-        <label className="login-label" htmlFor="login-password">
-          Password
-        </label>
-        <input
-          id="login-password"
-          className="input"
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          autoComplete={mode === "setup" ? "new-password" : "current-password"}
-          minLength={mode === "setup" ? 8 : undefined}
-          required
-          disabled={mode === "loading"}
-        />
+            {mode === "setup" && (
+              <>
+                <label className="login-label" htmlFor="login-display">
+                  Display name <span className="hint">(optional)</span>
+                </label>
+                <input
+                  id="login-display"
+                  className="input"
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  autoComplete="name"
+                />
+              </>
+            )}
 
-        {mode === "setup" && (
-          <>
-            <label className="login-label" htmlFor="login-confirm">
-              Confirm password
+            <label className="login-label" htmlFor="login-password">
+              Password
             </label>
             <input
-              id="login-confirm"
+              id="login-password"
               className="input"
               type="password"
-              value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
-              autoComplete="new-password"
-              minLength={8}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete={mode === "setup" ? "new-password" : "current-password"}
+              minLength={mode === "setup" ? 8 : undefined}
               required
+              disabled={mode === "loading"}
             />
+
+            {mode === "setup" && (
+              <>
+                <label className="login-label" htmlFor="login-confirm">
+                  Confirm password
+                </label>
+                <input
+                  id="login-confirm"
+                  className="input"
+                  type="password"
+                  value={confirm}
+                  onChange={(e) => setConfirm(e.target.value)}
+                  autoComplete="new-password"
+                  minLength={8}
+                  required
+                />
+              </>
+            )}
+
+            {error && <div className="login-error">{error}</div>}
+
+            {/* The password's button steps back to secondary when Sésame leads. */}
+            <button
+              className={withSesame ? "btn login-submit" : "btn btn-primary login-submit"}
+              type="submit"
+              disabled={busy || mode === "loading"}
+            >
+              {busy ? (
+                <Spinner sm />
+              ) : mode === "setup" ? (
+                "Create admin & sign in"
+              ) : (
+                "Sign in"
+              )}
+            </button>
           </>
         )}
-
-        {error && <div className="login-error">{error}</div>}
-
-        {/* The password's button steps back to secondary when Sésame leads. */}
-        <button
-          className={withSesame ? "btn login-submit" : "btn btn-primary login-submit"}
-          type="submit"
-          disabled={busy || mode === "loading"}
-        >
-          {busy ? (
-            <Spinner sm />
-          ) : mode === "setup" ? (
-            "Create admin & sign in"
-          ) : (
-            "Sign in"
-          )}
-        </button>
 
       </form>
     </div>
