@@ -9,6 +9,8 @@ were given after the fact to the history's turning points.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-06 — Wild rice
+
 ### Added
 
 - Open in Atelier, for a session: choose what travels with Winnow's own culling — the verdict (picks, starred,
@@ -29,16 +31,6 @@ were given after the fact to the history's turning points.
   one sentence says where you stand (« You are signed out. » after signing out), then the Sésame button. When the
   password is still allowed, it waits behind « use a password instead » rather than filling the page. A failed
   sign-in is shown in a framed note, and the page shows Winnow's version at the foot.
-
-### Fixed
-
-- Atelier no longer refuses Winnow's thumbnails after you browsed the same folder here: opening a hand-off of a
-  folder you had just looked at filled Atelier's console with « blocked by CORS policy » for every thumbnail, and its
-  previews took a second try to appear. Pictures your browser already cached before this update may still need that
-  second try once.
-
-### Changed
-
 - Open in Atelier: Develop now takes videos too, and the dialog says how — « 7 videos join as clips: colour, look and
   crop » — instead of claiming they stay behind (Atelier already put them on the roll). A selection of videos alone
   can go to Develop. When photos and videos go together, Atelier now asks whether the videos join the roll as clips or
@@ -49,6 +41,13 @@ were given after the fact to the history's turning points.
   form as before.
 - A sign-in through Sésame that comes back badly now says so in the same words as every other app of the house, right
   under the button.
+
+### Fixed
+
+- Atelier no longer refuses Winnow's thumbnails after you browsed the same folder here: opening a hand-off of a
+  folder you had just looked at filled Atelier's console with « blocked by CORS policy » for every thumbnail, and its
+  previews took a second try to appear. Pictures your browser already cached before this update may still need that
+  second try once.
 
 ### Security
 
