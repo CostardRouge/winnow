@@ -451,3 +451,50 @@ decision, not a question.
 - **Not done in Winnow, by design**: Studio and Trips as real targets are
   Atelier's landing's work; Winnow already suggests them.
 
+## 14. What travels: a session filter, and only what the document lacks (2026-12-06)
+
+**Why.** The first real runs sent too much. A culled folder whose picks a roll
+already held went to Atelier whole — the dialog opened on *All*, and continuing
+a document still sent every medium asked (Atelier skipped the ones the roll had
+and added the rest: the frames never picked). Drawn on the "Winnow — Open in
+Atelier: what travels" canvas; the maintainer chose variant A and every
+recommendation.
+
+**The filter** (`lib/handoffFilter.ts`, pure, tested): Atelier's picker's
+facets — the verdict in five buckets (picks · starred with no flag · unrated ·
+skipped · rejected; a flag beats a star), stars at least, ♥ only, photos /
+clips. AND across facets, OR inside one. Counts are the folder's own
+(`sessionFacets`), so a chip never moves another's number. Ratings and ♥ are
+mirrored across a RAW+JPEG pair (`lib/pairing.ts`), so filtering file by file
+keeps a pair together.
+
+- Q1 — the default is the folder's picks when it has any, else everything.
+- Q2 — the last filter is remembered on the device; one that keeps nothing of
+  the folder at hand gives way to the default.
+- Q3 — "already in the document" is what Winnow was told (claims, registers);
+  a picture removed in Atelier still counts.
+- Q4 — only the continued document is compared; starting a new one beside it
+  warns and offers to add the new ones there instead, or to leave the others
+  out.
+
+**The API.** `POST /api/handoffs/preview { session_id, filter? }` answers the
+filter used, `facets` and `filtered`; the older `scope: session | picks |
+favourites` (the agent bridge's) still reads as the filter it meant.
+`POST /api/handoffs` takes `filter` and `leave_out_of` (a claimed hand-off whose
+DOCUMENT's media stay behind) and answers `already`; everything already there is
+`409` with `already`, and the dialog never sends it — *nothing new* opens the
+document through `targetUrl` and writes no row. A filter that is exactly Picks
+or ♥ keeps the row's scope `picks` / `favourites`, which Atelier titles by.
+
+**Migration 0064** (`0064_handoff_filter`): `app_handoffs.filter` and
+`left_out` (`{ already, of, filtered, filter }`), nullable. `GET
+/api/handoffs/:id` returns `left_out`; Atelier's landing prints *Left in
+Winnow: 46 already in «Noosa edits» · 534 outside Picks*.
+
+**Driven** headless on a scratch database (a 60-media folder, 12 picks, a roll
+holding 10): the dialog opened on Picks with *Add 2 to «Noosa edits»*; *Start a
+new one* warned "10 of these 12 are already in «Noosa edits»"; widening to
+Picks + Starred, ★3+ sent 2 and stored `left_out {already 6, filtered 52}`;
+the picked clips, all on the roll, offered *Open «Noosa edits»* and wrote
+nothing. Not run on the instance.
+

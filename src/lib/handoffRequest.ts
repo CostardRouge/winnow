@@ -7,8 +7,17 @@ import type { NextRequest } from "next/server";
 import { json } from "./api";
 import { identityFromHeaders } from "./auth";
 import { one } from "./db";
-import { sessionAssetIds } from "./handoffs";
-import { type HandoffScope, ID_SCOPES, isSessionScope, parseAssetIds } from "./handoffRules";
+import { sessionFacets, sessionFilteredIds } from "./handoffs";
+import { type HandoffScope, ID_SCOPES, type SessionScope, isSessionScope, parseAssetIds } from "./handoffRules";
+import {
+  EVERYTHING,
+  type HandoffFilter,
+  PICKS,
+  type SessionFacets,
+  defaultFilter,
+  filterLabel,
+  parseFilter,
+} from "./handoffFilter";
 
 export function whoAsks(req: NextRequest) {
   const me = identityFromHeaders(req.headers);
@@ -33,11 +42,26 @@ export async function jsonBody(req: NextRequest): Promise<{ body: Record<string,
 
 // The media a body names, in one of two forms:
 //   { asset_ids: [...], scope: "asset" | "selection" | "day" } — the ids the page holds;
-//   { session_id: N, scope: "session" | "picks" | "favourites" } — a whole
-//     session, resolved here (a session's grid pages, so the page cannot hold
-//     every id) and frozen by the caller.
+//   { session_id: N, filter?: {...} } — a session through a filter
+//     (lib/handoffFilter.ts), resolved here (a session's grid pages, so the
+//     page cannot hold every id) and frozen by the caller. No filter: the
+//     folder's default (its picks, else all of it). The older
+//     `scope: "session" | "picks" | "favourites"` — what the agent bridge
+//     sends — reads as the filter it always meant.
 // `scope` may be omitted on a preview of ids.
-export type NamedMedia = { ids: number[]; scope: HandoffScope; sessionId: number | null };
+export type NamedMedia = {
+  ids: number[];
+  scope: HandoffScope;
+  sessionId: number | null;
+  /** For a session: the filter used, its words, the folder's facets, and how many it kept back. */
+  session: { filter: HandoffFilter; label: string; facets: SessionFacets; filtered: number } | null;
+};
+
+const SCOPE_FILTER: Record<SessionScope, HandoffFilter> = {
+  session: EVERYTHING,
+  picks: PICKS,
+  favourites: { ...EVERYTHING, fav: true },
+};
 
 export async function namedMedia(
   body: Record<string, unknown>,
@@ -46,15 +70,30 @@ export async function namedMedia(
   if (body.session_id != null) {
     const sid = body.session_id;
     if (typeof sid !== "number" || !Number.isSafeInteger(sid) || sid <= 0) return { error: "bad session_id" };
-    if (!isSessionScope(body.scope)) return { error: "a session hand-off's scope is 'session', 'picks' or 'favourites'" };
+    let asked: HandoffFilter | null = null;
+    if (body.filter != null) {
+      asked = parseFilter(body.filter);
+      if (!asked) return { error: "a filter names buckets, kinds (each non-empty), minStar 0–5 and fav" };
+    } else if (body.scope != null) {
+      if (!isSessionScope(body.scope)) return { error: "a session hand-off's scope is 'session', 'picks' or 'favourites'" };
+      asked = SCOPE_FILTER[body.scope];
+    }
     const exists = await one("SELECT 1 FROM sessions WHERE id = $1", [sid]);
     if (!exists) return { error: "no such session" };
-    return { ids: await sessionAssetIds(sid, body.scope), scope: body.scope, sessionId: sid };
+    const facets = await sessionFacets(sid);
+    const filter = asked ?? defaultFilter(facets);
+    const ids = await sessionFilteredIds(sid, filter);
+    return {
+      ids,
+      scope: "session",
+      sessionId: sid,
+      session: { filter, label: filterLabel(filter), facets, filtered: facets.total - ids.length },
+    };
   }
   const ids = parseAssetIds(body.asset_ids);
   if (!ids || ids.length === 0) return { error: "asset_ids must be a non-empty list of ids" };
-  if (body.scope == null && !opts.scopeRequired) return { ids, scope: "selection", sessionId: null };
+  if (body.scope == null && !opts.scopeRequired) return { ids, scope: "selection", sessionId: null, session: null };
   const scope = (ID_SCOPES as readonly unknown[]).includes(body.scope) ? (body.scope as HandoffScope) : null;
   if (!scope) return { error: "with asset_ids, scope is 'asset', 'selection' or 'day'" };
-  return { ids, scope, sessionId: null };
+  return { ids, scope, sessionId: null, session: null };
 }

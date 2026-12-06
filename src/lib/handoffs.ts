@@ -20,10 +20,10 @@ import {
   type HandoffScope,
   type HandoffTarget,
   type HandoffTool,
-  type SessionScope,
   UNCLAIMED_TTL_DAYS,
   folderName,
 } from "./handoffRules";
+import { type HandoffFilter, type SessionFacets, scopeFor } from "./handoffFilter";
 
 type LiveAsset = { id: number; session_id: number; media_type: "photo" | "video"; ready: boolean };
 
@@ -43,39 +43,101 @@ async function liveAssets(ids: number[]): Promise<LiveAsset[]> {
   });
 }
 
-// A whole session's media for a session scope, in capture order — what the
-// session's grid shows, every file of it (a RAW+JPEG pair sends both: Develop
-// wants the RAW). Trashed media never travel.
-export async function sessionAssetIds(sessionId: number, scope: SessionScope): Promise<number[]> {
-  const join =
-    scope === "picks"
-      ? "JOIN ratings r ON r.asset_id = a.id AND r.verdict = 'pick'"
-      : scope === "favourites"
-        ? "JOIN favourites f ON f.asset_id = a.id"
-        : "";
+// The rating's bucket, in SQL — `bucketOf` in lib/handoffFilter.ts, the same
+// rule: a flag beats a star. Ratings and ♥ are mirrored across a RAW+JPEG
+// pair (lib/pairing.ts), so a filter keeps both files of a pair together.
+const BUCKET_SQL = `CASE WHEN r.verdict = 'pick' THEN 'pick'
+                         WHEN r.verdict = 'reject' THEN 'reject'
+                         WHEN r.verdict = 'skip' THEN 'skip'
+                         WHEN COALESCE(r.star, 0) > 0 THEN 'star'
+                         ELSE 'unrated' END`;
+
+const SESSION_ROWS = `SELECT a.id, a.media_type, a.captured_at, COALESCE(r.star, 0) AS star,
+                             (f.asset_id IS NOT NULL) AS fav, ${BUCKET_SQL} AS bucket
+                        FROM assets a
+                        LEFT JOIN ratings r ON r.asset_id = a.id
+                        LEFT JOIN favourites f ON f.asset_id = a.id
+                       WHERE a.session_id = $1 AND a.deleted_at IS NULL`;
+
+// A session's media through a filter, in capture order — what the session's
+// grid shows, every file of it (a RAW+JPEG pair sends both: Develop wants the
+// RAW). Trashed media never travel.
+export async function sessionFilteredIds(sessionId: number, filter: HandoffFilter): Promise<number[]> {
   const rows = await many<{ id: string | number }>(
-    `SELECT a.id FROM assets a ${join}
-      WHERE a.session_id = $1 AND a.deleted_at IS NULL
-      ORDER BY a.captured_at ASC NULLS LAST, a.id ASC`,
-    [sessionId],
+    `SELECT s.id FROM (${SESSION_ROWS}) s
+      WHERE s.bucket = ANY($2::text[]) AND s.star >= $3 AND (NOT $4 OR s.fav) AND s.media_type = ANY($5::text[])
+      ORDER BY s.captured_at ASC NULLS LAST, s.id ASC`,
+    [sessionId, filter.buckets, filter.minStar, filter.fav, filter.kinds],
   );
   return rows.map((r) => Number(r.id));
 }
 
-// How many media each session scope would send — the dialog's All · Picks · ♥.
-export async function sessionScopeCounts(sessionId: number): Promise<Record<SessionScope, number>> {
-  const r = await one<{ session: number; picks: number; favourites: number }>(
-    `SELECT count(*)::int AS session,
-            count(*) FILTER (WHERE r.verdict = 'pick')::int AS picks,
-            count(f.asset_id)::int AS favourites
-       FROM assets a
-       LEFT JOIN ratings r ON r.asset_id = a.id
-       LEFT JOIN favourites f ON f.asset_id = a.id
-      WHERE a.session_id = $1 AND a.deleted_at IS NULL`,
+// What a session holds, facet by facet — the dialog's chips. Each count is
+// the session's own, so ticking one chip never moves another's number.
+export async function sessionFacets(sessionId: number): Promise<SessionFacets> {
+  const r = await one<Record<string, number>>(
+    `SELECT count(*)::int AS total,
+            count(*) FILTER (WHERE bucket = 'pick')::int AS pick,
+            count(*) FILTER (WHERE bucket = 'star')::int AS star,
+            count(*) FILTER (WHERE bucket = 'unrated')::int AS unrated,
+            count(*) FILTER (WHERE bucket = 'skip')::int AS skip,
+            count(*) FILTER (WHERE bucket = 'reject')::int AS reject,
+            count(*) FILTER (WHERE star >= 1)::int AS s1, count(*) FILTER (WHERE star >= 2)::int AS s2,
+            count(*) FILTER (WHERE star >= 3)::int AS s3, count(*) FILTER (WHERE star >= 4)::int AS s4,
+            count(*) FILTER (WHERE star >= 5)::int AS s5,
+            count(*) FILTER (WHERE fav)::int AS fav,
+            count(*) FILTER (WHERE media_type = 'photo')::int AS photo,
+            count(*) FILTER (WHERE media_type = 'video')::int AS video
+       FROM (${SESSION_ROWS}) s`,
     [sessionId],
   );
-  return { session: r?.session ?? 0, picks: r?.picks ?? 0, favourites: r?.favourites ?? 0 };
+  const v = (k: string) => r?.[k] ?? 0;
+  return {
+    total: v("total"),
+    buckets: { pick: v("pick"), star: v("star"), unrated: v("unrated"), skip: v("skip"), reject: v("reject") },
+    starsAtLeast: [v("total"), v("s1"), v("s2"), v("s3"), v("s4"), v("s5")],
+    fav: v("fav"),
+    kinds: { photo: v("photo"), video: v("video") },
+  };
 }
+
+// The media an Atelier DOCUMENT was already sent — every claimed hand-off and
+// register of this account that names the same document as `handoffId`
+// (kind + id), whatever session they came from. What Winnow was TOLD: a
+// picture removed from the document in Atelier still counts (the
+// maintainer's call, 2026-12-06). Null when `handoffId` is not one of this
+// account's claimed hand-offs.
+export async function documentHas(
+  userId: number,
+  handoffId: string,
+): Promise<{ ids: Set<number>; title: string } | null> {
+  const doc = await one<{ kind: string; doc: string; title: string }>(
+    `SELECT target->>'kind' AS kind, target->>'id' AS doc, target->>'title' AS title
+       FROM app_handoffs WHERE id = $1 AND user_id = $2 AND claimed_at IS NOT NULL AND target IS NOT NULL`,
+    [handoffId, userId],
+  );
+  if (!doc) return null;
+  const rows = await many<{ asset_id: string | number }>(
+    `SELECT DISTINCT ha.asset_id
+       FROM app_handoffs h JOIN app_handoff_assets ha ON ha.handoff_id = h.id
+      WHERE h.user_id = $1 AND h.app = $2 AND h.claimed_at IS NOT NULL
+        AND h.target->>'kind' = $3 AND h.target->>'id' = $4`,
+    [userId, HANDOFF_APP, doc.kind, doc.doc],
+  );
+  return { ids: new Set(rows.map((r) => Number(r.asset_id))), title: doc.title };
+}
+
+/** Why some media did not travel — stored on the row (0064), said by Atelier. */
+export type LeftOut = {
+  /** Left out because the named document already has them. */
+  already: number;
+  /** That document's title. */
+  of: string | null;
+  /** Kept back by the session filter. */
+  filtered: number;
+  /** The filter in words ("Picks"); empty for none. */
+  filter: string;
+};
 
 // The one session the media all come from, or null when they span several.
 function soleSession(rows: LiveAsset[]): number | null {
@@ -172,8 +234,10 @@ export async function previewHandoff(userId: number, ids: number[]): Promise<Han
 }
 
 export type CreatedHandoff =
-  | { status: "ok"; id: string; count: number; skipped: number }
+  | { status: "ok"; id: string; count: number; skipped: number; already: number }
   | { status: "empty"; skipped: number }
+  /** Everything asked is already in the document named by `leaveOutOf`. */
+  | { status: "nothing_new"; already: number }
   | { status: "bad_continues" };
 
 export async function createHandoff(
@@ -184,6 +248,12 @@ export async function createHandoff(
     toolHint: HandoffTool | null;
     /** An earlier hand-off of this account, claimed, whose document this one continues. */
     continues?: string | null;
+    /** A claimed hand-off whose DOCUMENT's media stay behind (`documentHas`):
+     * "only what it does not have yet" when continuing it, "leave out the 46"
+     * when starting a new one beside it. */
+    leaveOutOf?: string | null;
+    /** The session filter that chose the ids, and how many it kept back. */
+    filter?: { filter: HandoffFilter; label: string; filtered: number } | null;
   },
 ): Promise<CreatedHandoff> {
   if (input.continues) {
@@ -193,9 +263,25 @@ export async function createHandoff(
     );
     if (!prior) return { status: "bad_continues" };
   }
-  const rows = await liveAssets(input.assetIds);
+  let rows = await liveAssets(input.assetIds);
   const skipped = input.assetIds.length - rows.length;
   if (rows.length === 0) return { status: "empty", skipped };
+  let already = 0;
+  let of: string | null = null;
+  if (input.leaveOutOf) {
+    const has = await documentHas(userId, input.leaveOutOf);
+    if (!has) return { status: "bad_continues" };
+    const kept = rows.filter((r) => !has.ids.has(r.id));
+    already = rows.length - kept.length;
+    of = has.title;
+    if (kept.length === 0) return { status: "nothing_new", already };
+    rows = kept;
+  }
+  const filtered = input.filter?.filtered ?? 0;
+  const leftOut: LeftOut | null =
+    already > 0 || filtered > 0 ? { already, of, filtered, filter: input.filter?.label ?? "" } : null;
+  // A session filter that is exactly Picks or ♥ keeps the scope Atelier titles by.
+  const scope = input.filter && input.scope === "session" ? scopeFor(input.filter.filter) : input.scope;
   const id = randomUUID();
   await tx(async (c) => {
     // The retention rule, applied by the owner's next gesture: no janitor.
@@ -206,9 +292,19 @@ export async function createHandoff(
       [userId, UNCLAIMED_TTL_DAYS],
     );
     await c.query(
-      `INSERT INTO app_handoffs (id, app, user_id, session_id, scope, tool_hint, continues)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-      [id, HANDOFF_APP, userId, soleSession(rows), input.scope, input.toolHint, input.continues ?? null],
+      `INSERT INTO app_handoffs (id, app, user_id, session_id, scope, tool_hint, continues, filter, left_out)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::jsonb)`,
+      [
+        id,
+        HANDOFF_APP,
+        userId,
+        soleSession(rows),
+        scope,
+        input.toolHint,
+        input.continues ?? null,
+        input.filter ? JSON.stringify(input.filter.filter) : null,
+        leftOut ? JSON.stringify(leftOut) : null,
+      ],
     );
     await c.query(
       `INSERT INTO app_handoff_assets (handoff_id, asset_id, position)
@@ -216,7 +312,7 @@ export async function createHandoff(
       [id, rows.map((r) => r.id)],
     );
   });
-  return { status: "ok", id, count: rows.length, skipped };
+  return { status: "ok", id, count: rows.length, skipped, already };
 }
 
 export type HandoffAsset = {
@@ -257,6 +353,8 @@ export type HandoffView = {
    * counted in `gone`. */
   assets: HandoffAsset[];
   gone: number;
+  /** What stayed in Winnow and why (0064); null when nothing did. */
+  left_out: LeftOut | null;
 };
 
 export async function getHandoff(userId: number, id: string): Promise<HandoffView | null> {
@@ -271,9 +369,10 @@ export async function getHandoff(userId: number, id: string): Promise<HandoffVie
     session_id: string | number | null;
     continues: string | null;
     continues_target: HandoffTarget | null;
+    left_out: LeftOut | null;
   }>(
     `SELECT h.id, h.app, h.scope, h.tool_hint, h.created_at, h.claimed_at, h.target, h.session_id,
-            h.continues, c.target AS continues_target
+            h.continues, c.target AS continues_target, h.left_out
        FROM app_handoffs h LEFT JOIN app_handoffs c ON c.id = h.continues AND c.user_id = h.user_id
       WHERE h.id = $1 AND h.user_id = $2`,
     [id, userId],
@@ -323,6 +422,7 @@ export async function getHandoff(userId: number, id: string): Promise<HandoffVie
     },
     assets,
     gone: (total?.n ?? 0) - assets.length,
+    left_out: h.left_out ?? null,
   };
 }
 

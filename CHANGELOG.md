@@ -11,6 +11,12 @@ were given after the fact to the history's turning points.
 
 ### Added
 
+- Open in Atelier, for a session: choose what travels with Winnow's own culling — the verdict (picks, starred,
+  unrated, skipped, rejected), a minimum of stars, only the ♥, photos or clips — each with the folder's count. The
+  dialog opens on the folder's picks when it has any, and remembers your last choice on this device.
+- Open in Atelier: adding to a document you already started sends only what it does not have yet (« Add 2 to «Noosa
+  edits» »), and when it has everything the button simply opens it. Starting a new one says how many of these the
+  other already holds and offers to add the new ones there instead. Atelier then says what stayed in Winnow and why.
 - Sésame can be the only way into Winnow: set `PASSWORD_LOGIN_ENABLED=false` and opening Winnow takes you straight to
   Sésame's sign-in, with no Winnow page on the way. After you sign out, or when a sign-in through Sésame comes back
   badly, the page shows the Sésame button alone. Passwords are kept, not erased: setting it back to `true` brings the

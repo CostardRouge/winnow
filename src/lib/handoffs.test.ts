@@ -137,23 +137,94 @@ test("an unclaimed hand-off is dropped 30 days on, by its owner's next one", { s
   assert.ok(await h.getHandoff(me, kept.id), "a claimed hand-off stays");
 });
 
-test("a session scope sends all, its picks or its ♥, in capture order, never the Trash", { skip: skipWithoutDb }, async () => {
+test("a session filter takes the verdict, a star floor, the ♥ and the type, in capture order, never the Trash", { skip: skipWithoutDb }, async () => {
   const sid = Number((await db.one<{ id: number }>(
     "INSERT INTO sessions (root_id, name, source_path) VALUES ($1, 'Scopes', '/handoff-test/Sony/Scopes') RETURNING id",
     [rootId],
   ))!.id);
   const late = await asset(sid, "Z.ARW", "photo");
   const early = await asset(sid, "Y.ARW", "photo");
+  const clip = await asset(sid, "C.MP4", "video");
+  const starred = await asset(sid, "S.ARW", "photo");
   const trashed = await asset(sid, "X.ARW", "photo");
   await db.q("UPDATE assets SET captured_at = '2025-03-14T08:00:00Z' WHERE id = $1", [late]);
   await db.q("UPDATE assets SET captured_at = '2025-03-14T06:00:00Z' WHERE id = $1", [early]);
+  await db.q("UPDATE assets SET captured_at = '2025-03-14T07:00:00Z' WHERE id IN ($1, $2)", [clip, starred]);
   await db.q("UPDATE assets SET deleted_at = now() WHERE id = $1", [trashed]);
-  await db.q("INSERT INTO ratings (asset_id, verdict) VALUES ($1, 'pick')", [late]);
+  await db.q("INSERT INTO ratings (asset_id, verdict, star) VALUES ($1, 'pick', 4), ($2, 'pick', 0), ($3, 'unrated', 2), ($4, 'pick', 5)", [
+    late,
+    clip,
+    starred,
+    trashed,
+  ]);
   await db.q("INSERT INTO favourites (asset_id) VALUES ($1)", [early]);
-  assert.deepEqual(await h.sessionAssetIds(sid, "session"), [early, late]);
-  assert.deepEqual(await h.sessionAssetIds(sid, "picks"), [late]);
-  assert.deepEqual(await h.sessionAssetIds(sid, "favourites"), [early]);
-  assert.deepEqual(await h.sessionScopeCounts(sid), { session: 2, picks: 1, favourites: 1 });
+  const { EVERYTHING, PICKS } = await import("./handoffFilter");
+  // 06:00, then the two shot at 07:00 by id, then 08:00.
+  assert.deepEqual(await h.sessionFilteredIds(sid, EVERYTHING), [early, Math.min(clip, starred), Math.max(clip, starred), late]);
+  assert.deepEqual(await h.sessionFilteredIds(sid, PICKS), [clip, late]);
+  assert.deepEqual(await h.sessionFilteredIds(sid, { ...PICKS, kinds: ["photo"] }), [late]);
+  assert.deepEqual(await h.sessionFilteredIds(sid, { ...EVERYTHING, minStar: 2 }), [starred, late]);
+  assert.deepEqual(await h.sessionFilteredIds(sid, { ...EVERYTHING, fav: true }), [early]);
+  assert.deepEqual(await h.sessionFilteredIds(sid, { ...EVERYTHING, buckets: ["star"] }), [starred]);
+  // Every count is the folder's own, the Trash left out.
+  assert.deepEqual(await h.sessionFacets(sid), {
+    total: 4,
+    buckets: { pick: 2, star: 1, unrated: 1, skip: 0, reject: 0 },
+    starsAtLeast: [4, 2, 2, 1, 1, 0],
+    fav: 1,
+    kinds: { photo: 3, video: 1 },
+  });
+});
+
+test("only what the document lacks: the rest stays behind and is said, and nothing new is refused", { skip: skipWithoutDb }, async () => {
+  const sid = Number((await db.one<{ id: number }>(
+    "INSERT INTO sessions (root_id, name, source_path) VALUES ($1, 'OnlyNew', '/handoff-test/Sony/OnlyNew') RETURNING id",
+    [rootId],
+  ))!.id);
+  const a1 = await asset(sid, "N1.ARW", "photo");
+  const a2 = await asset(sid, "N2.ARW", "photo");
+  const a3 = await asset(sid, "N3.ARW", "photo");
+  const a4 = await asset(sid, "N4.ARW", "photo");
+  const first = await h.createHandoff(me, { assetIds: [a1, a2], scope: "selection", toolHint: "develop" });
+  assert.equal(first.status, "ok");
+  if (first.status !== "ok") return;
+  const target = { kind: "roll", id: "only-new", title: "Only new", route: "/develop/only-new" };
+  await h.claimHandoff(me, first.id, target);
+  // The roll registered a3 too, from Atelier's own picker: the document has it.
+  await h.registerDocument(me, { assetIds: [a3], target, toolHint: "develop" });
+
+  const { PICKS } = await import("./handoffFilter");
+  const next = await h.createHandoff(me, {
+    assetIds: [a1, a2, a3, a4],
+    scope: "session",
+    toolHint: "develop",
+    continues: first.id,
+    leaveOutOf: first.id,
+    filter: { filter: PICKS, label: "Picks", filtered: 7 },
+  });
+  assert.equal(next.status, "ok");
+  if (next.status !== "ok") return;
+  assert.equal(next.count, 1);
+  assert.equal(next.already, 3);
+  const view = await h.getHandoff(me, next.id);
+  assert.deepEqual(view?.assets.map((a) => a.id), [a4]);
+  assert.deepEqual(view?.left_out, { already: 3, of: "Only new", filtered: 7, filter: "Picks" });
+  assert.equal(view?.scope, "picks", "a filter that is exactly Picks keeps the scope Atelier titles by");
+
+  // Everything already there: nothing is written.
+  assert.deepEqual(
+    await h.createHandoff(me, { assetIds: [a1, a2], scope: "selection", toolHint: "develop", leaveOutOf: first.id }),
+    { status: "nothing_new", already: 2 },
+  );
+  // Nothing left out, nothing said.
+  const plain = await h.createHandoff(me, { assetIds: [a4], scope: "asset", toolHint: "develop" });
+  assert.equal(plain.status, "ok");
+  if (plain.status === "ok") assert.equal((await h.getHandoff(me, plain.id))?.left_out, null);
+  // Another account cannot name this document.
+  assert.deepEqual(
+    await h.createHandoff(other, { assetIds: [a4], scope: "asset", toolHint: null, leaveOutOf: first.id }),
+    { status: "bad_continues" },
+  );
 });
 
 test("Continue: a document already started is offered, with what it lacks, and named by the next hand-off", { skip: skipWithoutDb }, async () => {
