@@ -8,6 +8,7 @@
 // through its memberships, whether this person may enter Winnow at all — and,
 // since migration 0060, with which role (lib/sesameRole.ts). The protocol is openid-client's (OpenID Certified):
 // PKCE, state, the ID token's signature, issuer, audience and expiry.
+import { createRemoteJWKSet, type JWTVerifyGetKey } from "jose";
 import * as oidc from "openid-client";
 import { config } from "./config";
 import { one, q } from "./db";
@@ -17,6 +18,8 @@ type SesameSettings = NonNullable<typeof config.sesame>;
 declare global {
   // eslint-disable-next-line no-var
   var __winnowSesame: { key: string; client: Promise<oidc.Configuration> } | undefined;
+  // eslint-disable-next-line no-var
+  var __winnowSesameKeys: { url: string; keys: JWTVerifyGetKey } | undefined;
 }
 
 /** The client, discovered once per issuer + id (route bundles share it). */
@@ -41,6 +44,15 @@ export function sesameClient(s: SesameSettings): Promise<oidc.Configuration> {
     });
   globalThis.__winnowSesame = { key, client };
   return client;
+}
+
+/** Sésame's signing keys, fetched when a token needs one and cached by jose. */
+export async function sesameKeys(s: SesameSettings): Promise<JWTVerifyGetKey> {
+  const url = (await sesameClient(s)).serverMetadata().jwks_uri;
+  if (!url) throw new Error("Sésame publishes no signing keys");
+  if (globalThis.__winnowSesameKeys?.url !== url)
+    globalThis.__winnowSesameKeys = { url, keys: createRemoteJWKSet(new URL(url)) };
+  return globalThis.__winnowSesameKeys.keys;
 }
 
 export type LinkedUser = { id: number; disabled: boolean };
