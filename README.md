@@ -83,6 +83,13 @@ How it works:
   Sésame is down; the first-run setup form and the invitation / reset links
   are not this door and still work — an invited person links Sésame from the
   session the link opens.
+  **`SESAME_RESOURCE`** (this instance's own origin, declared in Sésame's
+  `RESOURCES` as `winnow=<origin>`) makes it one sign-in for the client apps
+  too: an app ticked for that API in Sésame (Atelier) trades the access token
+  Sésame made for this instance for an ordinary session
+  (`POST /api/auth/sesame/exchange`), for a linked and enabled account only.
+  Who may do it follows the APP's members in Sésame, not Winnow's: to shut
+  someone out, disable their account here. Empty = off.
 * **Attribution**: ratings and export jobs record which account made them
   (`ratings.rated_by`, `export_jobs.created_by`).
 * **App tokens**, for a client app that cannot hold the session cookie —

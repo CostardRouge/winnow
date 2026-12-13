@@ -9,6 +9,13 @@ were given after the fact to the history's turning points.
 
 ## [Unreleased]
 
+### Added
+
+- One sign-in for Winnow and Atelier: when you are signed in to Atelier with Sésame, Atelier opens your Winnow session
+  by itself, with nothing to type and no second page. It works for an account linked to Sésame, on an instance that
+  sets `SESAME_RESOURCE` to its own address (and is declared in Sésame); without it, nothing changes. Signing out of
+  Winnow then lasts until Atelier next needs it in the same browser: sign out of Atelier's storage too to stay out.
+
 ## [1.4.0] - 2026-12-06 — Wild rice
 
 ### Added

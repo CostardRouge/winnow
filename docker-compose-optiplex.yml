@@ -66,6 +66,9 @@ x-winnow-env: &winnow-env
   SESAME_ISSUER: ${SESAME_ISSUER:-}
   SESAME_CLIENT_ID: ${SESAME_CLIENT_ID:-}
   SESAME_CLIENT_SECRET: ${SESAME_CLIENT_SECRET:-}
+  # This instance's origin as Sésame's RESOURCES declares it (winnow=…): an app
+  # signed in with Sésame is signed in here too. Empty = off. lib/sesameToken.ts.
+  SESAME_RESOURCE: ${SESAME_RESOURCE:-}
   # false = Sésame is the only door (needs the three above); true brings the
   # password form back, e.g. the day Sésame is down.
   PASSWORD_LOGIN_ENABLED: ${PASSWORD_LOGIN_ENABLED:-true}

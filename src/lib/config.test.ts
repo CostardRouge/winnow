@@ -34,3 +34,10 @@ test("turning the password off with Sésame boots", () => {
 test("a typo in the flag is refused, never read as false", () => {
   assert.ok(problemsWith({ ...SESAME, PASSWORD_LOGIN_ENABLED: "flase" }).includes("PASSWORD_LOGIN_ENABLED"));
 });
+
+test("SESAME_RESOURCE is this instance's bare origin, and needs Sésame", () => {
+  assert.deepEqual(problemsWith({ ...SESAME, SESAME_RESOURCE: "https://winnow.example.test" }), []);
+  for (const bad of ["https://winnow.example.test/", "https://winnow.example.test/api", "winnow.example.test", "http://winnow.example.test"])
+    assert.deepEqual(problemsWith({ ...SESAME, SESAME_RESOURCE: bad }), ["SESAME_RESOURCE"], bad);
+  assert.deepEqual(problemsWith({ SESAME_RESOURCE: "https://winnow.example.test" }), ["SESAME_RESOURCE"]);
+});

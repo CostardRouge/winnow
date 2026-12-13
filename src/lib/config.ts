@@ -340,6 +340,12 @@ export const EnvSchema = z
     SESAME_ISSUER: strEnv(""),
     SESAME_CLIENT_ID: strEnv(""),
     SESAME_CLIENT_SECRET: strEnv(""),
+    // This instance as an API of Sésame's: its own origin, exactly as Sésame's
+    // RESOURCES declares it (`winnow=https://winnow.steeve.website`). Set, a
+    // client app signed in with Sésame (Atelier) trades the access token Sésame
+    // made for this origin for an ordinary session (lib/sesameToken.ts,
+    // api/auth/sesame/exchange). Empty = that door does not exist (404).
+    SESAME_RESOURCE: strEnv(""),
     // The password door: the form on /login and POST /api/auth/login. false =
     // Sésame is the only way in (the house's pattern A, Sésame's
     // docs/sign-in-button.md): /login goes straight to Sésame, the form is gone
@@ -565,6 +571,16 @@ export const EnvSchema = z
         });
       }
     }
+    if (env.SESAME_RESOURCE) {
+      const here = URL.canParse(env.SESAME_RESOURCE) ? new URL(env.SESAME_RESOURCE) : null;
+      const local = here && (here.hostname === "localhost" || here.hostname === "127.0.0.1");
+      const problem = !env.SESAME_ISSUER
+        ? "needs SESAME_ISSUER, SESAME_CLIENT_ID and SESAME_CLIENT_SECRET"
+        : !here || !(here.protocol === "https:" || (local && here.protocol === "http:")) || here.origin !== env.SESAME_RESOURCE
+          ? `must be this instance's origin as Sésame declares it, e.g. https://winnow.steeve.website — no path, no trailing slash (got "${env.SESAME_RESOURCE}")`
+          : null;
+      if (problem) ctx.addIssue({ path: ["SESAME_RESOURCE"], code: z.ZodIssueCode.custom, message: problem });
+    }
     // No password and no Sésame: no door left at all.
     if (!env.PASSWORD_LOGIN_ENABLED && !env.SESAME_ISSUER) {
       ctx.addIssue({
@@ -640,6 +656,8 @@ function loadConfig() {
           issuer: e.SESAME_ISSUER.replace(/\/+$/, ""),
           clientId: e.SESAME_CLIENT_ID,
           clientSecret: e.SESAME_CLIENT_SECRET,
+          // "" = no exchange of a Sésame access token (cf. lib/sesameToken.ts).
+          resource: e.SESAME_RESOURCE,
         }
       : null,
     // false = Sésame is the only door (PASSWORD_LOGIN_ENABLED, lib/loginDoors.ts).

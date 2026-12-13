@@ -366,6 +366,12 @@ export function describeInstance(): InstanceReport {
         "The portfolio's sign-in (OpenID Connect). Empty: no Sign in with Sésame.",
       ),
       field(
+        "SESAME_RESOURCE",
+        "Sésame sign-in from a client app",
+        c.sesame?.resource ?? "",
+        "This instance's origin as Sésame declares it: an app signed in with Sésame (Atelier) is signed in here too. Empty: it signs in here by itself.",
+      ),
+      field(
         "PASSWORD_LOGIN_ENABLED",
         "Password sign-in",
         c.passwordLogin,
