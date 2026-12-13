@@ -33,7 +33,7 @@
     "@aws-sdk/s3-request-presigner": "^3.1179.0",
     "@photostructure/tz-lookup": "^11.8.0",
     "bullmq": "^6.7.10",
-    "chokidar": "^5.0.0",
+    "chokidar": "^6.0.0",
     "clsx": "^2.1.1",
     "exiftool-vendored": "^39.4.0",
     "geist": "^1.9.2",
