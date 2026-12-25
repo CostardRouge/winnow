@@ -4,6 +4,7 @@
 import { exiftool, type Tags } from "exiftool-vendored";
 import sharp from "sharp";
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { mkdtemp, open, rm, stat } from "node:fs/promises";
 import path from "node:path";
@@ -501,19 +502,16 @@ async function longestEdge(jpegPath: string): Promise<number> {
   }
 }
 
-// Resolved relative to this module so it works identically under tsx (the dev
-// server and the worker both run via tsx) and from wherever the worker is
-// launched. We deliberately avoid `new URL("…", import.meta.url)` here: webpack
-// special-cases that exact form as a static asset reference and the Next build
-// (which transitively bundles this module) crashes collecting it. Splitting the
-// path keeps that pattern away from the bundler while staying correct at the only
-// place this constant is ever *used* — the worker, run via tsx.
-const HEIC_DECODER = path.join(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "..",
-  "scripts",
-  "heicDecode.ts",
-);
+// The decoder script, run by the worker (tsx, from the sources) and by the web
+// process (a JPEG download, lib/jpegDownload.ts), whose copy of this module is
+// bundled under .next/ where nothing sits beside it. The image ships the
+// sources either way, and both processes start at the project root. No
+// `new URL("…", import.meta.url)`: the bundler takes that exact form for a
+// static asset and the build crashes collecting it.
+function heicDecoder(): string {
+  const beside = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "scripts", "heicDecode.ts");
+  return existsSync(beside) ? beside : path.join(process.cwd(), "src", "scripts", "heicDecode.ts");
+}
 
 // Full libheif decode of a HEIF/HEVC still to a JPEG file on disk. The decoder is:
 //   - out-of-process: heic-decode pulls in a libheif WASM bundle whose linear
@@ -566,7 +564,7 @@ function decodeHeicChild(absPath: string, destPath: string): Promise<void> {
       [
         "--import",
         "tsx",
-        HEIC_DECODER,
+        heicDecoder(),
         absPath,
         destPath,
         // The child encodes with sharp: the same libvips thread budget as the

@@ -40,6 +40,8 @@ import {
   useStoredLibrarySource,
   type LibrarySource,
 } from "../LibrarySourceTabs";
+import DownloadSubmenu from "../DownloadSubmenu";
+import ViewerActions from "../ViewerActions";
 import type { AssetGridRow } from "@/lib/types";
 import { readJson, searchFailureMessage } from "@/lib/searchFailure";
 
@@ -70,18 +72,19 @@ const SOURCE_KEY = "winnow.search.source";
 // Context menu for a search hit — right-click on desktop, long-press on touch
 // (cf. VirtualGrid). A hit lands out of context by construction: the ranking
 // pulls one frame from wherever in the library it lives, so the action search
-// adds over the plain tile is jumping to the session the match belongs to.
+// adds over the plain tile is jumping to the session the match belongs to —
+// beside the download formats every media menu offers.
 // Clamping and dismissal follow gallery/AssetActionMenu.
 function ResultMenu({
   x,
   y,
-  label,
+  asset,
   onOpenSession,
   onClose,
 }: {
   x: number;
   y: number;
-  label: string;
+  asset: Item;
   onOpenSession: () => void;
   onClose: () => void;
 }) {
@@ -124,10 +127,11 @@ function ResultMenu({
       style={{ left: pos.x, top: pos.y }}
       onContextMenu={(e) => e.preventDefault()}
     >
-      <div className="ctx-label">{label}</div>
+      <div className="ctx-label">{asset.filename}</div>
       <button className="ctx-item" onClick={onOpenSession}>
         <span className="ctx-ic">▦</span> Open session
       </button>
+      <DownloadSubmenu asset={asset} skin="ctx" onDone={onClose} />
     </div>
   );
 }
@@ -453,9 +457,7 @@ function SearchPage() {
               >
                 Open session
               </Link>
-              <a className="btn" href={`/api/assets/${it.id}/download`} download>
-                Download
-              </a>
+              <ViewerActions asset={it} />
             </>
           )}
           onContextMenu={(e, it) => {
@@ -469,7 +471,7 @@ function SearchPage() {
         <ResultMenu
           x={menu.x}
           y={menu.y}
-          label={menu.item.filename}
+          asset={menu.item}
           onOpenSession={() => {
             setMenu(null);
             router.push(`/sessions/${menu.item.session_id}`);

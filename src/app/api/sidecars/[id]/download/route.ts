@@ -2,24 +2,18 @@
 // (Sony XML/THM, DJI drone .SRT) as an attachment. Sidecars are not assets — they
 // live in `asset_sidecars`, tied to their video clip (cf. lib/sidecars.ts) — so
 // they need their own per-file endpoint, mirroring /api/assets/:id/download. This
-// backs the session Download menu's "each file" / "save to folder" options and
-// the viewer's telemetry download link.
+// backs the Download dialog's "each file" / "into a folder" deliveries and the
+// viewer's telemetry download link.
 import { NextResponse } from "next/server";
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { Readable } from "node:stream";
 import { one } from "@/lib/db";
+import { contentDisposition } from "@/lib/attachment";
 import { badRequest, notFound, serverError } from "@/lib/api";
 
 // File streamed from disk: never pre-rendered/cached at build time.
 export const dynamic = "force-dynamic";
-
-// RFC 5987 / 6266: ASCII fallback + UTF-8 variant so accents survive.
-function contentDisposition(filename: string): string {
-  const ascii = filename.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
-  const utf8 = encodeURIComponent(filename);
-  return `attachment; filename="${ascii}"; filename*=UTF-8''${utf8}`;
-}
 
 export async function GET(
   _req: Request,
