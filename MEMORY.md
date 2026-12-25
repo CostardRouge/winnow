@@ -106,6 +106,8 @@ This file is the **always-loaded index**. The detail lives in `docs/memory/<topi
 
 ## Open items (dated; remove when done)
 
+- 2026-12-25 — **Developing a picture inside Winnow is a brief, nothing built: `docs/DEVELOP-IN-WINNOW.md`** (mockups on the "Winnow — Develop in Winnow" canvas: surfaces A/B/C, saves S1/S2/S3). The maintainer reversed "cull here, edit elsewhere" for a quick edit in the viewer, on one condition: neither project may regress the other. Proposed, **all nine calls (W1–W9) his**: Atelier's SHEET (`DevelopSheet`, settings in → settings out), not the full instrument, shown in a FRAME inside the viewer and spoken to by a versioned `postMessage` contract (Winnow hands it the bytes, so the panel never calls Winnow) — no package: the sheet's source closes over ~400 Atelier modules, Vite-only imports and 54 MB of assets; the edit as an opaque row ON THE FRAME (shared, Postgres), a final only on *Publish*, into a NEW writable finals root (the Gallery mount is read-only on purpose, which is also why Atelier's roll send-back is unplugged). Only a browser can render (WebGL2). Do not write a Winnow-styled inspector, and do not build a save path before W5 names where a final may land.
+
 - 2026-11-28 (revised 2026-11-29) — **"Open in Atelier": H1–H7 decided as proposed; Winnow's halves of P1–P3 built (#364) and Atelier's half too (CostardRouge/atelier#490: `#/handoff` with Develop, the Studio and Trips as targets, the claim, a roll's register on save), both unmerged and not run on the instance** — `docs/ATELIER-HANDOFF.md` §10–§13, mockups on the "Winnow — Open in Atelier" canvas. Driven end to end headless with a local Winnow (real derivatives) and Atelier's dev server (token mode: different sites). A hand-off's frames carry their LOCAL `capture_date` because a trip is days. To turn it on: `ATELIER_URL` (and Atelier's origin in `CORS_ALLOWED_ORIGINS`) in the Optiplex env, both PRs merged. `0063` was widened in place twice before any database but a scratch one had it.
 
 - 2026-11-24 (revised 2026-11-25) — **Correcting a wrong camera clock: phases 1–3 are built, not yet run on the instance** (`docs/CAPTURE-TIME.md`, mockups on the "Winnow — Capture time correction" canvas). Database only (C1): `0061_capture_shift` + `0062_capture_zone_manual`. Built: Shift by, Set the time, Match a frame, Time zone, Back to the file; the viewer's Date + Day rows, T, the context menu, both bulk bars, a session's ⋯; `'track'` positions re-matched; Immich `dateTimeOriginal` pushed (C2, never checked against a real Immich); suggestions on a session's page and on demand in Settings › Pipeline › Dates & places step 4, beside the list + Undo. C3 built as proposed (`'manual'` outranks GPS). Open: C6 (folders keep their names — nothing renames them), the third heuristic (camera zone ≠ place zone: the camera's offset is not stored once replaced), an agent command for it.
@@ -174,6 +176,13 @@ or a new way of reading the library at large:
   (stars, per-account likes, ♥ ⇒ pick), §3 the decisions, §4–§6 the three
   steps and what is open (source ↔ edit, suggestions, Immich). Read it before
   touching ratings, the Gallery's curation rule or what Atelier ranks by.
+- **`docs/DEVELOP-IN-WINNOW.md`** — the brief of 2026-12-25 for editing a
+  picture inside Winnow with Atelier's engine: §1 what each repo has (the
+  sheet vs the instrument, a browser-only engine, the read-only Gallery), §4
+  the three surfaces, §5 the four ways to share the code and the message
+  contract proposed, §6 where an edit and a final go, §9 the traps, §10 the
+  maintainer's nine calls. Read it before embedding anything of Atelier's,
+  storing an edit, or writing a file into a finals root.
 - **`docs/ATELIER-HANDOFF.md`** — the brief of 2026-11-28 for "Open in
   Atelier": §1 what both repos already have, §2 the bridge's rules it keeps,
   §4 the hand-off row, the dialog and the *In Atelier* band, §8 what was
