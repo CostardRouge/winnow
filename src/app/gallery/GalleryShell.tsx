@@ -23,6 +23,8 @@ import AssetActionMenu, {
 } from "./AssetActionMenu";
 import { ViewSegments, type SectionView, type ViewContext } from "./ViewSwitch";
 import SimilarStrip from "./SimilarStrip";
+import { useCanEdit } from "../AppContext";
+import DownloadModal from "../DownloadModal";
 import MediaViewer from "../MediaViewer";
 import ViewerActions from "../ViewerActions";
 import BulkActionBar from "../BulkActionBar";
@@ -39,7 +41,6 @@ import type { PickedLocation } from "../LocationPickerModal";
 import { fetchAllPages, fetchJson } from "@/lib/fetchJson";
 import {
   deleteAssets,
-  downloadAssetOriginal,
   exemptAssets,
   favouriteAssets,
   geocodeAssets,
@@ -48,9 +49,6 @@ import {
   rateAssets,
   tagAssets,
   regenerateAssets,
-  selectionDownloadFiles,
-  selectionZipHref,
-  selectionZipUnavailable,
   type GeotagSource,
 } from "@/lib/assetActions";
 import ExportSelectionModal from "../exports/ExportSelectionModal";
@@ -259,16 +257,19 @@ export default function GalleryShell({
   const [panelOpen, setPanelOpen] = useState(false);
   const [aside, setAside] = useState<"filters" | "browse">("filters");
   const [treeKey, setTreeKey] = useState("");
+  const canEdit = useCanEdit();
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<Set<number>>(new Set());
-  // `label` is set when the menu was opened on a media the feed may not hold
+  // `row` is set when the menu was opened on a media the feed may not hold
   // (a burst frame shown in the viewer while its pile is folded).
   const [menu, setMenu] = useState<{
     x: number;
     y: number;
     id: number;
-    label?: string;
+    row?: Row;
   } | null>(null);
+  // Ids awaiting the Download dialog.
+  const [downloadIds, setDownloadIds] = useState<number[] | null>(null);
   // Ids awaiting export: non-null opens the export modal (dynamic file picker).
   const [exportIds, setExportIds] = useState<number[] | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -941,8 +942,6 @@ export default function GalleryShell({
           return void assignTags([id], action.name, true);
         case "export":
           return void exportSelection([id]);
-        case "download":
-          return downloadAssetOriginal(id);
         case "regenerate":
           return void regenerateSelection([id]);
         case "geocode":
@@ -964,6 +963,7 @@ export default function GalleryShell({
   // (same as clicking the lit button). Stars keep explicit set/clear (1–5/0).
   const onViewerKey = useCallback(
     (e: KeyboardEvent, it: Row) => {
+      if (!canEdit) return;
       // F: the ♥, in the Gallery too (a favourite is not curation).
       if (e.key.toLowerCase() === "f" && !e.metaKey && !e.ctrlKey && !e.altKey)
         return void toggleFavourite(it);
@@ -977,13 +977,18 @@ export default function GalleryShell({
       // Same soft-delete + confirm as the overflow menu's Delete entry.
       if (e.key === "Delete") return void removeAssets([it.id]);
     },
-    [rate, readOnly, removeAssets, toggleFavourite],
+    [rate, readOnly, canEdit, removeAssets, toggleFavourite],
   );
 
   // What the full-screen viewer is showing: the grid feed (navigable, paged) or
   // the lone media opened from a map marker, which takes precedence while set.
   const viewerItems = mapAsset ? [mapAsset] : items;
   const viewerIndex = mapAsset ? 0 : viewer;
+
+  // What the context menu is about: the row it was opened on, the map-opened
+  // media, or a tile of the feed.
+  const menuRow =
+    menu && (menu.row ?? (mapAsset?.id === menu.id ? mapAsset : items.find((i) => i.id === menu.id)));
 
   // The shared Filters/Browse aside, available to every filter-aware view
   // (the built-in Grid/Map and any injected view such as Sessions).
@@ -1059,7 +1064,7 @@ export default function GalleryShell({
             media={geoMedia}
             truncated={geoTruncated}
             loading={geoLoading}
-            readOnly={readOnly}
+            readOnly={readOnly || !canEdit}
             onPickArea={pickArea}
             onRejectArea={rejectArea}
             onExportArea={exportArea}
@@ -1099,7 +1104,7 @@ export default function GalleryShell({
                   selectMode={selectMode}
                   selectedIds={selected}
                   onToggleSelect={toggleSelect}
-                  onToggleFavourite={toggleFavourite}
+                  onToggleFavourite={canEdit ? toggleFavourite : undefined}
                   onContextMenu={openTileMenu}
                 />
                 {/* Paging in the next page while the grid stays on screen. */}
@@ -1319,16 +1324,7 @@ export default function GalleryShell({
                 onExempt: (exempt: boolean) => exemptSelection([...selected], exempt),
                 onDelete: () => removeAssets([...selected]),
               })}
-          download={{
-            zipHref: selectionZipHref([...selected]),
-            zipUnavailable: selectionZipUnavailable(selected.size),
-            zipName: "winnow-selection.zip",
-            listFiles: () =>
-              Promise.resolve(
-                selectionDownloadFiles(items.filter((a) => selected.has(a.id))),
-              ),
-            onMessage: setNotice,
-          }}
+          onDownload={() => setDownloadIds([...selected])}
           onRegenerate={() => regenerateSelection([...selected])}
           onGeocode={() => geocodeSelection([...selected])}
           onCorrectTime={() => setCaptureFlow({ ids: [...selected], mode: "shift" })}
@@ -1378,6 +1374,10 @@ export default function GalleryShell({
             setNotice(message);
           }}
         />
+      )}
+
+      {downloadIds && (
+        <DownloadModal scope={{ ids: downloadIds }} onClose={() => setDownloadIds(null)} />
       )}
 
       {exportIds && (
@@ -1484,17 +1484,17 @@ export default function GalleryShell({
           onKeyDown={onViewerKey}
           onContextMenu={(e, it) => {
             e.preventDefault();
-            setMenu({ x: e.clientX, y: e.clientY, id: it.id, label: it.filename });
+            setMenu({ x: e.clientX, y: e.clientY, id: it.id, row: it });
           }}
-          onCorrectTime={(id, mode) => setCaptureFlow({ ids: [id], mode })}
+          onCorrectTime={canEdit ? (id, mode) => setCaptureFlow({ ids: [id], mode }) : undefined}
           renderInfo={(it) => (
             <>
-              {((it.tags ?? []).length || !readOnly) && (
+              {((it.tags ?? []).length || (!readOnly && canEdit)) && (
                 <div className="viewer-tags">
                   {(it.tags ?? []).map((t) => (
                     <span key={t} className="chip active">
                       {t}
-                      {!readOnly && (
+                      {!readOnly && canEdit && (
                         <button
                           className="chip-x"
                           onClick={() => assignTags([it.id], t, false)}
@@ -1518,7 +1518,7 @@ export default function GalleryShell({
                   <ViewerActions
                     favourite={!!it.favourite}
                     onFavourite={(on) => void favouriteMany([it.id], on)}
-                    onDownload={() => downloadAssetOriginal(it.id)}
+                    asset={it}
                     onRegenerate={() => regenerateSelection([it.id])}
                     onGeocode={() => geocodeSelection([it.id])}
                     onCorrectTime={() => setCaptureFlow({ ids: [it.id], mode: "shift" })}
@@ -1536,7 +1536,7 @@ export default function GalleryShell({
                     onStar={(star) => rate(it.id, { star })}
                     onTag={(name) => assignTags([it.id], name, true)}
                     onExport={() => exportSelection([it.id])}
-                    onDownload={() => downloadAssetOriginal(it.id)}
+                    asset={it}
                     onRegenerate={() => regenerateSelection([it.id])}
                     onGeocode={() => geocodeSelection([it.id])}
                     onGeotag={() => geotagSelection([it.id])}
@@ -1569,14 +1569,8 @@ export default function GalleryShell({
         <AssetActionMenu
           x={menu.x}
           y={menu.y}
-          label={
-            // Right-clicking inside the viewer can target the map-opened media
-            // or a burst frame, neither of which is in the feed — look there too.
-            menu.label ??
-            (mapAsset?.id === menu.id
-              ? mapAsset
-              : items.find((i) => i.id === menu.id))?.filename
-          }
+          label={menuRow?.filename}
+          asset={menuRow}
           readOnly={readOnly}
           onAction={(action) => onMenuAction(menu.id, action)}
           onClose={() => setMenu(null)}

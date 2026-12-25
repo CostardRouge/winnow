@@ -25,11 +25,11 @@ async function collect(stream: ReadableStream<Uint8Array>): Promise<Buffer> {
   return Buffer.concat(parts);
 }
 
-async function fixture(): Promise<{ dir: string; entries: ZipEntry[]; bytes: Buffer[] }> {
+async function fixture(): Promise<{ dir: string; entries: (ZipEntry & { absPath: string })[]; bytes: Buffer[] }> {
   const dir = await mkdtemp(path.join(os.tmpdir(), "winnow-zip-test-"));
   const bytes = [randomBytes(10), Buffer.alloc(0), randomBytes(300_000), randomBytes(70_000)];
   const names = ["a.txt", "empty.bin", "DSC00001.ARW", "Café — été.jpg"];
-  const entries: ZipEntry[] = [];
+  const entries: (ZipEntry & { absPath: string })[] = [];
   for (let i = 0; i < bytes.length; i++) {
     const absPath = path.join(dir, `f${i}`);
     await writeFile(absPath, bytes[i]);
@@ -126,6 +126,43 @@ test("an unreadable entry fails the stream instead of producing a short archive"
       { name: "gone", absPath: path.join(dir, "gone"), mtime },
     ]);
     await assert.rejects(collect(stream), /ENOENT/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+// A converted JPEG is made when the archive reaches it, a stored object is
+// streamed twice, and an entry that comes back null is left out — the archive
+// around it stays whole.
+test("made and stored entries archive like files, and a null one is left out", { skip: unzip ? false : "unzip not installed" }, async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "winnow-zip-test-"));
+  try {
+    const zipPath = path.join(dir, "out.zip");
+    let opened = 0;
+    await writeFile(
+      zipPath,
+      await collect(
+        createZipStream([
+          { name: "made.jpg", mtime, load: async () => Buffer.from("made") },
+          { name: "refused.jpg", mtime, load: async () => null },
+          {
+            name: "stored.mp4",
+            mtime,
+            open: async () => {
+              opened++;
+              return (async function* () {
+                yield Buffer.from("sto");
+                yield Buffer.from("red");
+              })();
+            },
+          },
+        ]),
+      ),
+    );
+    assert.match((await run("unzip", ["-t", zipPath], { env: unzipEnv })).stdout, /No errors detected/);
+    assert.equal((await run("unzip", ["-Z1", zipPath], { env: unzipEnv })).stdout, "made.jpg\nstored.mp4\n");
+    assert.equal((await run("unzip", ["-p", zipPath, "stored.mp4"], { env: unzipEnv })).stdout, "stored");
+    assert.equal(opened, 2, "one pass for the CRC, one for the bytes");
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

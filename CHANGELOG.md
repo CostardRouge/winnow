@@ -15,6 +15,26 @@ were given after the fact to the history's turning points.
   by itself, with nothing to type and no second page. It works for an account linked to Sésame, on an instance that
   sets `SESAME_RESOURCE` to its own address (and is declared in Sésame); without it, nothing changes. Signing out of
   Winnow then lasts until Atelier next needs it in the same browser: sign out of Atelier's storage too to stay out.
+- Download in the form your computer can open. On any photo, Download now opens a small panel: JPEG at full size (made
+  on the spot from the HIF, HEIC or RAW, with its date, camera and place), a light JPEG for mail or WhatsApp, the
+  original, or the RAW beside it. On a clip: the ready-made MP4, or the original.
+- One Download window for a selection or a whole session: choose the format, see how heavy it is and how long the
+  conversion takes, add the RAW files if you want them, then take one ZIP, each file, or a folder. It remembers your
+  last format. A file that could not be added is named in a note inside the ZIP instead of going missing.
+- Search results can be downloaded from their menu too.
+
+### Changed
+
+- Export says where it goes: « Export to Capture One / Immich… », with a folder for an icon, so it no longer reads as
+  another word for Download.
+- A viewer account only sees what it can use: Download and Open in Atelier. The verdicts, stars, tags, exports and
+  deletes it was refused anyway are gone from its menus, its selection bar and its keyboard.
+- Downloading a selection or a session leaves the RAW of a RAW + HIF or JPG pair out unless you tick « Add the RAW
+  files ».
+
+### Fixed
+
+- On a phone, the selection bar no longer covers the buttons of the window it opened.
 
 ## [1.4.0] - 2026-12-06 — Wild rice
 

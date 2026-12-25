@@ -3954,6 +3954,107 @@ html[data-theme="dark"] .btn-primary:hover {
   .ctx-stars {
     @apply flex items-center gap-0.5 px-1.5 py-1;
   }
+
+  /* ---- "Download ›" and its panel of formats (DownloadSubmenu) ----------- */
+  /* Inside the menu that hosts it, so neither menu may clip: only the form
+     unfolded in place (no room on either side) lets its host scroll. */
+  .menu-sub {
+    @apply relative;
+  }
+  .menu-sub > .is-open.ctx-item {
+    background: var(--color-surface-2);
+  }
+  .menu-sub > .is-open.vbar-menu-item {
+    background: rgba(255, 255, 255, 0.1);
+  }
+  .menu-sub > .vbar-menu-item {
+    @apply w-full;
+  }
+  .menu-sub-caret {
+    @apply ml-auto pl-3 text-base leading-none opacity-60;
+  }
+  .menu-fly {
+    @apply absolute z-10 flex w-max min-w-[220px] max-w-[290px] flex-col rounded-[var(--radius-lg)] border p-1;
+  }
+  .menu-fly .vbar-menu-item {
+    @apply w-full;
+  }
+  .vbar-menu .ctx-item-hint {
+    white-space: nowrap;
+  }
+  .vbar-menu .vbar-menu-item .ctx-item-hint {
+    color: rgba(236, 231, 218, 0.62);
+  }
+  .menu-fly.is-paper {
+    background: var(--color-surface);
+    border-color: var(--color-border-strong);
+    box-shadow: var(--shadow-pop);
+  }
+  .menu-fly.is-dark {
+    background: rgb(28, 26, 22);
+    border-color: rgba(255, 255, 255, 0.12);
+    box-shadow: var(--shadow-pop);
+  }
+  .menu-fly.is-measuring {
+    visibility: hidden;
+  }
+  .menu-fly.is-right {
+    left: calc(100% + 2px);
+  }
+  .menu-fly.is-left {
+    right: calc(100% + 2px);
+  }
+  .menu-fly.is-inline {
+    @apply relative my-1 w-auto max-w-none border-0 border-l-2 p-0 pl-2 ml-3 rounded-none;
+    background: none;
+    box-shadow: none;
+  }
+  .menu-fly.is-inline.is-paper {
+    border-color: var(--color-border-strong);
+  }
+  .menu-sub:has(.is-inline) .menu-sub-caret {
+    rotate: 90deg;
+    @apply pl-0 pt-3;
+  }
+  .ctx-menu:has(.menu-fly.is-inline),
+  .vbar-menu:has(.menu-fly.is-inline) {
+    max-height: calc(100dvh - 16px);
+    overflow-y: auto;
+  }
+  .vbar-menu:has(.menu-fly.is-inline) {
+    max-height: calc(100dvh - 120px);
+  }
+
+  /* ---- What a download is doing (DownloadStatus, app/downloads.tsx) ------- */
+  /* Over everything, the viewer included, and clear of the bottom bars. */
+  .dl-status {
+    @apply fixed z-[1200] flex items-center gap-2 rounded-full border px-4 py-2 text-[13px];
+    left: 50%;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
+    translate: -50% 0;
+    width: max-content;
+    max-width: min(92vw, 520px);
+    background: var(--color-surface);
+    border-color: var(--color-border-strong);
+    box-shadow: var(--shadow-pop);
+    color: var(--color-text);
+  }
+  .dl-status-dot {
+    @apply h-[7px] w-[7px] flex-none rounded-full;
+    background: var(--color-muted);
+  }
+  .dl-status.is-busy .dl-status-dot {
+    animation: conn-pulse 1.1s ease-in-out infinite;
+  }
+  .dl-status.is-done .dl-status-dot {
+    background: var(--color-pick);
+  }
+  .dl-status.is-error {
+    @apply rounded-[var(--radius-lg)];
+  }
+  .dl-status.is-error .dl-status-dot {
+    background: var(--color-reject);
+  }
   .ctx-star {
     @apply flex h-6 w-6 items-center justify-center rounded-[var(--radius-sm)]
       border-0 bg-transparent text-sm transition duration-100;
@@ -6100,8 +6201,10 @@ html[data-theme="dark"] .btn-primary:hover {
   }
 
   /* ---- Modal ------------------------------------------------------------ */
+  /* z-[58]: over the bulk bar (55), which opens half of these dialogs and used
+     to cover their buttons on a phone; still under menus (60). */
   .modal-overlay {
-    @apply fixed inset-0 z-50 flex items-center justify-center p-4;
+    @apply fixed inset-0 z-[58] flex items-center justify-center p-4;
     background: color-mix(in srgb, var(--color-frame) 55%, transparent);
     backdrop-filter: blur(3px);
   }
@@ -6136,7 +6239,7 @@ html[data-theme="dark"] .btn-primary:hover {
   }
   /* Checkbox rows in the export modal (ignore / trash cleanup, Live Photo). */
   .export-check {
-    @apply mt-2.5 flex cursor-pointer items-start gap-2.5;
+    @apply mt-2.5 text-sm flex cursor-pointer items-start gap-2.5;
   }
   .export-check input {
     @apply mt-0.5 shrink-0;
@@ -6144,6 +6247,23 @@ html[data-theme="dark"] .btn-primary:hover {
   }
   .export-check.is-disabled {
     @apply cursor-not-allowed opacity-50;
+  }
+
+  /* The Download dialog (DownloadModal): a format card carries its weight. */
+  .dl-choice-line {
+    @apply flex items-baseline justify-between gap-3;
+  }
+  .dl-choice-size {
+    @apply shrink-0 text-xs;
+    font-family: var(--font-mono);
+    color: var(--color-muted);
+  }
+  .dl-choice:has(input:focus-visible) {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  .dl-note {
+    @apply mt-3;
   }
 
   /* Type selector (radio cards) */
@@ -6777,10 +6897,6 @@ html[data-theme="dark"] .btn-primary:hover {
   }
   .ctx-danger .ctx-item-hint {
     color: color-mix(in srgb, var(--color-reject) 70%, var(--color-muted));
-  }
-  /* Transient "Saved N files / Downloading…" note in the export card header. */
-  .export-dl-msg {
-    @apply max-w-[200px] truncate;
   }
 }
 
