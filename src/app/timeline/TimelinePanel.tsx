@@ -34,6 +34,7 @@ import {
   type LibrarySource,
 } from "@/app/LibrarySourceTabs";
 import MediaViewer, { type ViewerItem } from "@/app/MediaViewer";
+import { useCanEdit } from "@/app/AppContext";
 import ViewerActions from "@/app/ViewerActions";
 import type { GalleryAsset } from "@/app/gallery/VirtualGrid";
 import GeotagRecapModal, { type RecapFolder, type RecapPlace } from "@/app/GeotagRecapModal";
@@ -156,6 +157,7 @@ function readingLabel(prev: ReadingOptions | null, next: ReadingOptions): string
 }
 
 export default function TimelinePanel() {
+  const canEdit = useCanEdit();
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -596,6 +598,7 @@ export default function TimelinePanel() {
           // A frame picked in the filmstrip is what the keys and buttons rate.
           frameActions
           onKeyDown={(e, it) => {
+            if (!canEdit) return;
             // P/X/U/0-5 — the gallery's shortcuts, so the hands do not relearn.
             const k = e.key.toLowerCase();
             if (k === "p") return void rate(it.id, { verdict: it.verdict === "pick" ? "unrated" : "pick" });
@@ -605,6 +608,7 @@ export default function TimelinePanel() {
           }}
           renderActions={(it) => (
             <ViewerActions
+              asset={it}
               verdict={it.verdict}
               star={it.star}
               onVerdict={(verdict) => rate(it.id, { verdict })}

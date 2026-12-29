@@ -174,14 +174,6 @@ export default function ExportCard({
   }
 
   // --- Downloads -----------------------------------------------------------
-  const [dlMsg, setDlMsg] = useState<string | null>(null);
-  // Auto-clear the transient download status.
-  useEffect(() => {
-    if (!dlMsg) return;
-    const t = setTimeout(() => setDlMsg(null), 4000);
-    return () => clearTimeout(t);
-  }, [dlMsg]);
-
   // The file list may not have loaded yet when an action runs (e.g. the menu is
   // clicked before the card's lazy fetch). Fetch on demand if needed.
   const ensureItems = useCallback(async (): Promise<ExportItem[]> => {
@@ -350,12 +342,10 @@ export default function ExportCard({
                 ? "Delete this export (only Winnow's record — the media stay in Immich)"
                 : undefined
             }
-            onMessage={setDlMsg}
             onDelete={del}
             deleteBusy={busy}
           />
           <span className={`pill ${statusPill(job.status)}`}>{job.status}</span>
-          {dlMsg && <span className="hint export-dl-msg">{dlMsg}</span>}
         </div>
       </div>
 

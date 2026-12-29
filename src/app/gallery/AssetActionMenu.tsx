@@ -1,6 +1,10 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { DownloadRow } from "@/lib/downloadPlan";
+import { useCanEdit } from "../AppContext";
+import { Icons } from "../ui";
+import DownloadSubmenu, { DownloadEntries } from "../DownloadSubmenu";
 
 // Reusable right-click action menu for a single asset, shared by the gallery
 // grid and the session grid. The host handles each emitted action (it owns the
@@ -9,13 +13,17 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 // `readOnly` is the Gallery's form (finalized masters, curation off): only the
 // maintenance entries — download, regenerate, resolve location, ML — none of
 // which writes a verdict, a tag, an export or a delete, nor touches an original.
+// A viewer account gets the download formats and nothing else, laid out flat: a
+// submenu under a menu of one would be a click for nothing.
+//
+// Download is the one action the host does not handle: it reads the row and
+// writes nothing (DownloadSubmenu).
 
 export type AssetMenuAction =
   | { kind: "verdict"; verdict: "pick" | "reject" | "unrated" }
   | { kind: "star"; star: number }
   | { kind: "tag"; name: string }
   | { kind: "export" }
-  | { kind: "download" }
   | { kind: "regenerate" }
   | { kind: "geocode" }
   | { kind: "ml" }
@@ -40,7 +48,6 @@ export type AssetMenuAction =
 // export carries its source's wrong date too, and the correction lives in the
 // database alone.
 export const MAINTENANCE_ACTIONS: ReadonlySet<AssetMenuAction["kind"]> = new Set([
-  "download",
   "regenerate",
   "geocode",
   "ml",
@@ -51,6 +58,7 @@ export default function AssetActionMenu({
   x,
   y,
   label,
+  asset,
   pile,
   readOnly = false,
   onAction,
@@ -59,6 +67,8 @@ export default function AssetActionMenu({
   x: number;
   y: number;
   label?: string;
+  /** The row the download formats are read from; none while it is unknown. */
+  asset?: DownloadRow | null;
   /** When the asset belongs to a burst pile: its live frame count. Shows the
       pile section (pick/reject/keep-one/export the whole stack). */
   pile?: { count: number } | null;
@@ -67,21 +77,29 @@ export default function AssetActionMenu({
   onAction: (a: AssetMenuAction) => void;
   onClose: () => void;
 }) {
+  const canEdit = useCanEdit();
   const ref = useRef<HTMLDivElement>(null);
   const [tagging, setTagging] = useState(false);
   const [tag, setTag] = useState("");
   const [pos, setPos] = useState({ x, y });
 
-  // Clamp into the viewport once the menu has been measured.
+  // Clamp into the viewport once the menu has been measured, and again when it
+  // grows (the tag field, the download formats unfolded in place on a phone).
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const r = el.getBoundingClientRect();
-    setPos({
-      x: Math.max(8, Math.min(x, window.innerWidth - r.width - 8)),
-      y: Math.max(8, Math.min(y, window.innerHeight - r.height - 8)),
-    });
-  }, [x, y, tagging]);
+    const clamp = () => {
+      const { offsetWidth: w, offsetHeight: h } = el;
+      setPos({
+        x: Math.max(8, Math.min(x, window.innerWidth - w - 8)),
+        y: Math.max(8, Math.min(y, window.innerHeight - h - 8)),
+      });
+    };
+    clamp();
+    const grown = new ResizeObserver(clamp);
+    grown.observe(el);
+    return () => grown.disconnect();
+  }, [x, y]);
 
   // Dismiss on outside click, Escape, scroll or resize.
   useEffect(() => {
@@ -105,6 +123,20 @@ export default function AssetActionMenu({
     onAction(a);
     onClose();
   };
+
+  if (!canEdit)
+    return (
+      <div
+        ref={ref}
+        className="ctx-menu"
+        role="menu"
+        style={{ left: pos.x, top: pos.y }}
+        onContextMenu={(e) => e.preventDefault()}
+      >
+        <div className="ctx-label">Download {label}</div>
+        {asset && <DownloadEntries asset={asset} skin="ctx" onDone={onClose} />}
+      </div>
+    );
 
   return (
     <div
@@ -190,7 +222,7 @@ export default function AssetActionMenu({
                 className="ctx-item"
                 onClick={() => fire({ kind: "pile_export" })}
               >
-                <span className="ctx-ic">⤓</span> Export pile
+                <span className="ctx-ic">{Icons.folder}</span> Export pile…
               </button>
             </>
           )}
@@ -221,14 +253,12 @@ export default function AssetActionMenu({
           )}
 
           <button className="ctx-item" onClick={() => fire({ kind: "export" })}>
-            <span className="ctx-ic">⤓</span> Export
+            <span className="ctx-ic">{Icons.folder}</span> Export to Capture One / Immich…
           </button>
         </>
       )}
 
-      <button className="ctx-item" onClick={() => fire({ kind: "download" })}>
-        <span className="ctx-ic">⇩</span> Download original
-      </button>
+      {asset && <DownloadSubmenu asset={asset} skin="ctx" onDone={onClose} />}
 
       <button className="ctx-item" onClick={() => fire({ kind: "regenerate" })}>
         <span className="ctx-ic">↻</span> Regenerate derivatives

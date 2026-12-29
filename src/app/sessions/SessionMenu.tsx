@@ -2,16 +2,13 @@
 
 import ActionMenu, { type MenuItem } from "@/app/ActionMenu";
 import { Icons } from "@/app/ui";
-import {
-  useDownloadItems,
-  type DownloadSource,
-} from "@/app/useDownloadItems";
+import { useCanEdit } from "@/app/AppContext";
 
 /**
  * The ⋯ menu of a session: everything that is not THE action of the moment.
  * A session card shows one primary verb (Sift what is left, or Export the
  * picks once sorting is done) and keeps the rest here — Ignore, Export picks,
- * Geotag, Restack, the three download options — with Delete last and set
+ * Geotag, Restack, Download — with Delete last and set
  * apart (UI review H2). The session page's header wears the same menu beside
  * its own primary verb (H5), so the two surfaces offer the same verbs in the
  * same order; it replaced the segmented strip (`SessionActions`, six equal
@@ -31,7 +28,7 @@ export default function SessionMenu({
   onOpenInAtelier,
   onRestack,
   onDelete,
-  download,
+  onDownload,
   deleteHint = "Remove the session; its files can go with it",
 }: {
   ignored: boolean;
@@ -54,12 +51,12 @@ export default function SessionMenu({
    * ratings are per-frame and survive. */
   onRestack?: () => void;
   onDelete: () => void;
-  /** When provided, adds the three download entries for the originals. */
-  download?: DownloadSource;
+  /** Open the Download dialog on the whole session (DownloadModal). */
+  onDownload: () => void;
   /** Context-specific second line under Delete. */
   deleteHint?: string;
 }) {
-  const dl = useDownloadItems(download);
+  const canEdit = useCanEdit();
 
   const items: MenuItem[] = [
     {
@@ -71,11 +68,11 @@ export default function SessionMenu({
     },
     {
       key: "export",
-      label: "Export picks",
+      label: "Export picks…",
       hint: canExport
-        ? "RAW picks to the Capture One folder"
+        ? "To the Capture One folder or Immich"
         : "No picks to export yet",
-      icon: Icons.upload,
+      icon: Icons.folder,
       disabled: !canExport,
       onSelect: onExportPicks,
     },
@@ -123,7 +120,13 @@ export default function SessionMenu({
           } as MenuItem,
         ]
       : []),
-    ...dl.items,
+    {
+      key: "download",
+      label: "Download…",
+      hint: "JPEG or originals, to this computer",
+      icon: Icons.download,
+      onSelect: onDownload,
+    },
     {
       key: "delete",
       label: "Delete…",
@@ -138,7 +141,8 @@ export default function SessionMenu({
   return (
     <ActionMenu
       ariaLabel="Session actions"
-      items={items}
+      // A viewer account is offered what it may do (lib/authz.ts).
+      items={canEdit ? items : items.filter((it) => it.key === "download" || it.key === "atelier")}
       trigger={{ className: "btn btn-icon card-more" }}
     />
   );

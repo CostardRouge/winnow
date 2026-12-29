@@ -12,7 +12,6 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { fetchJson } from "@/lib/fetchJson";
 import {
-  sessionDownloadFiles,
   geotagTargets,
   type GeotagAsset,
 } from "@/lib/assetActions";
@@ -22,6 +21,8 @@ import { formatCaptureSpan } from "@/lib/format";
 import { useFeatures } from "./FeaturesProvider";
 import DeleteSessionModal from "./sessions/DeleteSessionModal";
 import ExportSessionModal from "./sessions/ExportSessionModal";
+import { useCanEdit } from "./AppContext";
+import DownloadModal from "./DownloadModal";
 import SessionMenu from "./sessions/SessionMenu";
 import { useAtelierHandoff } from "./useAtelierHandoff";
 import SessionProgress from "./sessions/SessionProgress";
@@ -295,6 +296,8 @@ export default function SessionsPane({
 }) {
   const router = useRouter();
   const features = useFeatures();
+  const canEdit = useCanEdit();
+  const [downloading, setDownloading] = useState<SessionRow | null>(null);
   const cacheKey = paneKey(query, sortDir, progress);
   // The live key, reachable from the scroll listener without re-subscribing it.
   const cacheKeyRef = useRef(cacheKey);
@@ -446,7 +449,7 @@ export default function SessionsPane({
   function primaryAction(s: SessionRow) {
     const unrated = Number(s.unrated_count) || 0;
     const picks = Number(s.pick_count) || 0;
-    if (s.ignored) return null;
+    if (s.ignored || !canEdit) return null;
     if (unrated > 0) {
       return features.sift ? (
         <Link href={`/sift/${s.id}`} className="btn btn-primary card-primary">
@@ -465,7 +468,7 @@ export default function SessionsPane({
           onClick={() => setExporting(s)}
           title="Export the RAW picks to the Capture One export folder"
         >
-          {Icons.upload} Export {picks} {picks === 1 ? "pick" : "picks"}
+          {Icons.folder} Export {picks} {picks === 1 ? "pick" : "picks"}…
         </button>
       );
     }
@@ -484,12 +487,7 @@ export default function SessionsPane({
           onGeotag={() => void openGeotag(s)}
           onOpenInAtelier={atelier.openSession && (() => atelier.openSession?.(s.id))}
           onDelete={() => setConfirming(s)}
-          download={{
-            zipHref: `/api/sessions/${s.id}/download`,
-            zipName: `${s.name}.zip`,
-            listFiles: () => sessionDownloadFiles(s.id),
-            onMessage: setNotice,
-          }}
+          onDownload={() => setDownloading(s)}
         />
       </div>
     );
@@ -656,6 +654,12 @@ export default function SessionsPane({
       )}
 
       {atelier.modal}
+      {downloading && (
+        <DownloadModal
+          scope={{ sessionId: downloading.id, name: downloading.name }}
+          onClose={() => setDownloading(null)}
+        />
+      )}
       {exporting && (
         <ExportSessionModal
           session={exporting}

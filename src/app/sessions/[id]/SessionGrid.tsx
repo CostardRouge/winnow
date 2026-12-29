@@ -29,6 +29,8 @@ import {
   encodeFilters,
   filterQuery,
 } from "@/app/gallery/filterParams";
+import { useCanEdit } from "@/app/AppContext";
+import DownloadModal, { type DownloadModalScope } from "@/app/DownloadModal";
 import MediaViewer from "@/app/MediaViewer";
 import ViewerActions from "@/app/ViewerActions";
 import BulkActionBar from "@/app/BulkActionBar";
@@ -60,17 +62,12 @@ import { HeartIcon, TileHeart } from "@/app/FavouriteHeart";
 import { formatBadge, formatCaptureSpan } from "@/lib/format";
 import {
   deleteAssets,
-  downloadAssetOriginal,
   geocodeAssets,
   mlAnalyzeAssets,
   favouriteAssets,
   rateAssets,
   exemptAssets,
   regenerateAssets,
-  selectionDownloadFiles,
-  selectionZipHref,
-  selectionZipUnavailable,
-  sessionDownloadFiles,
   geotagTargets,
   rateAsset,
   tagAssets,
@@ -313,6 +310,8 @@ export default function SessionGrid({
   const [exportIds, setExportIds] = useState<number[] | null>(null);
   // Bulk selection (mirrors the library grid): a toggleable select mode plus the
   // chosen ids. Tapping a cell toggles instead of opening the viewer while on.
+  const canEdit = useCanEdit();
+  const [download, setDownload] = useState<DownloadModalScope | null>(null);
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   // Expanded burst piles: burst_id → the cover row's id (so collapsing restores
@@ -1205,8 +1204,6 @@ export default function SessionGrid({
           return void addTag(id, action.name);
         case "export":
           return void exportSelection([id]);
-        case "download":
-          return downloadAssetOriginal(id);
         case "regenerate":
           return void regenerate([id]);
         case "geocode":
@@ -1251,6 +1248,7 @@ export default function SessionGrid({
   // set/clear (1–5/0).
   const onViewerKey = useCallback(
     (e: KeyboardEvent, a: AssetRow) => {
+      if (!canEdit) return;
       if (e.key.toLowerCase() === "f" && !e.metaKey && !e.ctrlKey && !e.altKey)
         return void favouriteMany([a.id], !a.favourite);
       if (e.key.toLowerCase() === "p")
@@ -1262,7 +1260,7 @@ export default function SessionGrid({
       // Same soft-delete + confirm as the overflow menu's Delete entry.
       if (e.key === "Delete") return void removeAssets([a.id]);
     },
-    [rate, removeAssets, favouriteMany],
+    [rate, canEdit, removeAssets, favouriteMany],
   );
 
   // The header's far end: the page's one primary verb + the ⋯ menu (H2/H5),
@@ -1279,7 +1277,7 @@ export default function SessionGrid({
       onOpenInAtelier={atelier.openSession && (() => atelier.openSession?.(Number(id)))}
       onRestack={() => void restack()}
       onDelete={() => setConfirming(true)}
-      onMessage={setNotice}
+      onDownload={() => setDownload({ sessionId: session.id, name: session.name })}
     />
   );
 
@@ -1402,22 +1400,26 @@ export default function SessionGrid({
           />
         )}
         <span className="spacer" />
-        <span
-          className="kbd-hint"
-          title="F ♥ · P pick · X reject · U clear · 1–5 stars · ←/→"
-        >
-          F ♥ · P pick · X reject · U clear · 1–5 stars · ←/→
-        </span>
-        {/* The favourites pass (docs/FAVOURITES.md §5): the folder as moments,
-            a tap is a ♥ — the quick way to a recap without a full cull. */}
-        <Link
-          href={`/sessions/${id}/favourites`}
-          className="btn btn-fav"
-          title="Favourites pass: the folder as moments, tap the ones you want to show"
-        >
-          <HeartIcon filled size={15} />
-          <span className="bulk-label">Pass</span>
-        </Link>
+        {canEdit && (
+          <>
+            <span
+              className="kbd-hint"
+              title="F ♥ · P pick · X reject · U clear · 1–5 stars · ←/→"
+            >
+              F ♥ · P pick · X reject · U clear · 1–5 stars · ←/→
+            </span>
+            {/* The favourites pass (docs/FAVOURITES.md §5): the folder as moments,
+                a tap is a ♥ — the quick way to a recap without a full cull. */}
+            <Link
+              href={`/sessions/${id}/favourites`}
+              className="btn btn-fav"
+              title="Favourites pass: the folder as moments, tap the ones you want to show"
+            >
+              <HeartIcon filled size={15} />
+              <span className="bulk-label">Pass</span>
+            </Link>
+          </>
+        )}
         <button
           className={`btn${selectMode ? " btn-primary" : ""}`}
           aria-pressed={selectMode}
@@ -1430,7 +1432,7 @@ export default function SessionGrid({
         </button>
       </div>
 
-      {clockHints.length > 0 && (
+      {canEdit && clockHints.length > 0 && (
         <div className="session-clock-hints">
           <ClockSuggestionCards
             suggestions={clockHints}
@@ -1498,18 +1500,7 @@ export default function SessionGrid({
             onStar={(n) => rateMany([...selected], { star: n })}
             onTag={(name, add) => tagSelection([...selected], name, add)}
             onExport={() => exportSelection([...selected])}
-            download={{
-              zipHref: selectionZipHref([...selected]),
-            zipUnavailable: selectionZipUnavailable(selected.size),
-              zipName: "winnow-selection.zip",
-              listFiles: () =>
-                Promise.resolve(
-                  selectionDownloadFiles(
-                    assets.filter((a) => selected.has(a.id)),
-                  ),
-                ),
-              onMessage: setNotice,
-            }}
+            onDownload={() => setDownload({ ids: [...selected] })}
             onRegenerate={() => regenerate([...selected])}
             onGeocode={() => geocode([...selected])}
             onGeotag={() => openGeotag([...selected])}
@@ -1607,10 +1598,18 @@ export default function SessionGrid({
                   </span>
                 )}
                 <span className="cell-marks">
-                  <TileHeart
-                    on={!!a.favourite}
-                    onToggle={() => void favouriteMany([a.id], !a.favourite)}
-                  />
+                  {canEdit ? (
+                    <TileHeart
+                      on={!!a.favourite}
+                      onToggle={() => void favouriteMany([a.id], !a.favourite)}
+                    />
+                  ) : (
+                    a.favourite && (
+                      <span className="fav-btn on" role="img" aria-label="Favourite">
+                        <HeartIcon filled />
+                      </span>
+                    )
+                  )}
                   {a.star > 0 && (
                     <span className="stars">{"★".repeat(a.star)}</span>
                   )}
@@ -1702,7 +1701,7 @@ export default function SessionGrid({
             e.preventDefault();
             setMenu({ x: e.clientX, y: e.clientY, id: a.id, row: a });
           }}
-          onCorrectTime={(assetId, mode) => setCaptureFlow({ ids: [assetId], mode })}
+          onCorrectTime={canEdit ? (assetId, mode) => setCaptureFlow({ ids: [assetId], mode }) : undefined}
           renderInfo={(a) => (
             <>
               <SimilarStrip assetId={a.id} />
@@ -1719,7 +1718,7 @@ export default function SessionGrid({
               onStar={(star) => rate(a.id, { star })}
               onTag={(name) => addTag(a.id, name)}
               onExport={() => exportSelection([a.id])}
-              onDownload={() => downloadAssetOriginal(a.id)}
+              asset={a}
               onRegenerate={() => regenerate([a.id])}
               onGeocode={() => geocode([a.id])}
               onGeotag={() => openGeotag([a.id])}
@@ -1747,6 +1746,8 @@ export default function SessionGrid({
         />
       )}
 
+      {download && <DownloadModal scope={download} onClose={() => setDownload(null)} />}
+
       {menu &&
         (() => {
           const target = menu.row ?? assets.find((a) => a.id === menu.id);
@@ -1755,6 +1756,7 @@ export default function SessionGrid({
               x={menu.x}
               y={menu.y}
               label={target?.filename}
+              asset={target}
               pile={
                 (target?.burst_count ?? 0) > 1
                   ? { count: target!.burst_count! }
@@ -1990,7 +1992,7 @@ function SessionHeadActions({
   onOpenInAtelier,
   onRestack,
   onDelete,
-  onMessage,
+  onDownload,
 }: {
   s: SessionInfo;
   onIgnore: () => void;
@@ -2004,16 +2006,17 @@ function SessionHeadActions({
   /** Re-cluster the session's burst piles with the current thresholds. */
   onRestack: () => void;
   onDelete: () => void;
-  /** Surface the Download menu's transient status to the page notice. */
-  onMessage: (msg: string | null) => void;
+  /** Open the Download dialog on the whole session. */
+  onDownload: () => void;
 }) {
   const features = useFeatures();
+  const canEdit = useCanEdit();
   const picks = Number(s.pick_count) || 0;
   const unrated = Number(s.unrated_count) || 0;
   const cullable = isCullable(s);
 
   let primary: ReactNode = null;
-  if (!s.ignored && cullable) {
+  if (canEdit && !s.ignored && cullable) {
     if (unrated > 0) {
       if (features.sift) {
         primary = (
@@ -2029,7 +2032,7 @@ function SessionHeadActions({
           onClick={onExportPicks}
           title="Export the RAW picks to the Capture One export folder"
         >
-          {Icons.upload} Export {picks} {picks === 1 ? "pick" : "picks"}
+          {Icons.folder} Export {picks} {picks === 1 ? "pick" : "picks"}…
         </button>
       );
     }
@@ -2048,12 +2051,7 @@ function SessionHeadActions({
         onOpenInAtelier={onOpenInAtelier}
         onRestack={cullable ? onRestack : undefined}
         onDelete={onDelete}
-        download={{
-          zipHref: `/api/sessions/${s.id}/download`,
-          zipName: `${s.name}.zip`,
-          listFiles: () => sessionDownloadFiles(s.id),
-          onMessage,
-        }}
+        onDownload={onDownload}
         deleteHint={
           cullable
             ? "Remove the session; its files can go with it"

@@ -8,7 +8,12 @@ import "./globals.css";
 import AppRail from "./AppRail";
 import ConnectionStatus from "./ConnectionStatus";
 import ServiceWorkerRegister from "./ServiceWorkerRegister";
+import { headers } from "next/headers";
+import { AppProvider } from "./AppContext";
+import { DownloadStatus } from "./downloads";
 import { FeaturesProvider } from "./FeaturesProvider";
+import { identityFromHeaders } from "@/lib/auth";
+import { config } from "@/lib/config";
 import { getFeatures } from "@/lib/featureGate";
 import { APP_VERSION } from "@/lib/version";
 
@@ -87,6 +92,8 @@ export default async function RootLayout({
   // the context below — so the rail, the viewer's face chips and anything else
   // that offers a way into an optional section all answer from one source.
   const features = await getFeatures();
+  // The proxy injects who is asking (src/proxy.ts); nobody on /login.
+  const role = identityFromHeaders(await headers())?.role ?? null;
 
   return (
     <html
@@ -124,15 +131,18 @@ export default async function RootLayout({
           }}
         />
         <FeaturesProvider value={features}>
-          <div className="root">
-            <AppRail version={APP_VERSION} />
-            <div className="root-main">{children}</div>
-          </div>
+          <AppProvider role={role} sizes={{ light: config.proxySize, video: config.video.proxyHeight }}>
+            <div className="root">
+              <AppRail version={APP_VERSION} />
+              <div className="root-main">{children}</div>
+            </div>
+          </AppProvider>
         </FeaturesProvider>
         {/* Outside .root on purpose: it is a fixed overlay that must survive
             whatever the page is doing (a full-screen viewer, an open modal),
             and it belongs to no section. */}
         <ConnectionStatus />
+        <DownloadStatus />
         <ServiceWorkerRegister />
       </body>
     </html>

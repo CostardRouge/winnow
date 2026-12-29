@@ -1,7 +1,8 @@
 // Minimal streaming ZIP archive writer (store / no compression).
 //
 // Used to bundle an export's RAW copies into a single download from the browser
-// (cf. /api/exports/:id/download). No third-party dependency: the archive is
+// (cf. /api/exports/:id/download) and a selection or a session into another
+// (lib/downloadItems.ts). No third-party dependency: the archive is
 // written by hand. We store (method 0, no deflate) because RAW/HEIF/video files
 // are already incompressible — deflating them only burns CPU for ~0 gain.
 //
@@ -54,13 +55,13 @@ function crc32(buf: Uint8Array, prev = 0): number {
   return (c ^ 0xffffffff) >>> 0;
 }
 
-// One streamed pass over a file: its CRC and the number of bytes actually read.
-async function streamCrc32(absPath: string): Promise<{ crc: number; size: number }> {
+// One streamed pass over an entry: its CRC and the number of bytes actually read.
+async function streamCrc32(source: AsyncIterable<Uint8Array>): Promise<{ crc: number; size: number }> {
   let crc = 0;
   let size = 0;
-  for await (const chunk of createReadStream(absPath)) {
-    crc = crc32(chunk as Buffer, crc);
-    size += (chunk as Buffer).length;
+  for await (const chunk of source) {
+    crc = crc32(chunk, crc);
+    size += chunk.length;
   }
   return { crc, size };
 }
@@ -84,11 +85,23 @@ function dosDateTime(d: Date): { time: number; date: number } {
 export type ZipEntry = {
   /** Name (and relative path) stored in the archive. */
   name: string;
-  /** Absolute path of the file to read. */
-  absPath: string;
   /** Optional modification time (defaults to now). */
   mtime?: Date;
-};
+} & (
+  | {
+      /** Absolute path of the file to read. */
+      absPath: string;
+    }
+  | {
+      /** Bytes made when the archive reaches this entry (a converted JPEG);
+          null leaves the entry out. */
+      load: () => Promise<Buffer | null>;
+    }
+  | {
+      /** A stored object, streamed twice like a big file. */
+      open: () => Promise<AsyncIterable<Uint8Array>>;
+    }
+);
 
 // Central-directory ZIP64 extra field: only the members that actually overflow
 // 32 bits are present, in the fixed order (size, size, offset).
@@ -231,18 +244,28 @@ export function createZipStream(
   entries: ZipEntry[],
   { bufferMaxBytes = BUFFER_MAX_BYTES }: { bufferMaxBytes?: number } = {},
 ): ReadableStream<Uint8Array> {
-  async function* gen(): AsyncGenerator<Buffer> {
+  async function* gen(): AsyncGenerator<Uint8Array> {
     const central: Buffer[] = [];
     let offset = 0;
 
     for (const entry of entries) {
-      const { size: statSize } = await stat(entry.absPath);
       // Small file: one read, the bytes are kept for the copy below. Big file:
       // a CRC pass now, the bytes are streamed again after the header.
-      const data = statSize <= bufferMaxBytes ? await readFile(entry.absPath) : null;
+      let data: Buffer | null = null;
+      let open: () => Promise<AsyncIterable<Uint8Array>> = async () => Readable.from([]);
+      if ("load" in entry) {
+        data = await entry.load();
+        if (!data) continue;
+      } else if ("open" in entry) {
+        open = entry.open;
+      } else {
+        const { absPath } = entry;
+        if ((await stat(absPath)).size <= bufferMaxBytes) data = await readFile(absPath);
+        open = async () => createReadStream(absPath);
+      }
       const { crc, size } = data
         ? { crc: crc32(data), size: data.length }
-        : await streamCrc32(entry.absPath);
+        : await streamCrc32(await open());
       const nameBuf = Buffer.from(entry.name, "utf8");
       const { time, date } = dosDateTime(entry.mtime ?? new Date());
       const zip64 = size >= U32;
@@ -259,13 +282,13 @@ export function createZipStream(
       } else {
         let copied = 0;
         let copyCrc = 0;
-        for await (const chunk of createReadStream(entry.absPath)) {
-          copied += (chunk as Buffer).length;
-          copyCrc = crc32(chunk as Buffer, copyCrc);
-          yield chunk as Buffer;
+        for await (const chunk of await open()) {
+          copied += chunk.length;
+          copyCrc = crc32(chunk, copyCrc);
+          yield chunk;
         }
         if (copied !== size || copyCrc !== crc)
-          throw new Error(`${entry.absPath} changed while it was being archived`);
+          throw new Error(`${entry.name} changed while it was being archived`);
       }
       offset += size;
 

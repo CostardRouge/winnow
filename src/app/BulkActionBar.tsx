@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import ActionMenu, { type MenuItem } from "./ActionMenu";
-import DownloadMenu from "./DownloadMenu";
-import type { DownloadFile } from "@/lib/assetActions";
+import { useCanEdit } from "./AppContext";
 import { HeartIcon } from "./FavouriteHeart";
+import { Icons } from "./ui";
 
 // Shared bulk-action toolbar shown while selecting assets in a grid (the library
 // gallery + the session detail). It floats fixed at the bottom of the viewport
@@ -22,27 +22,16 @@ import { HeartIcon } from "./FavouriteHeart";
 // maintenance ones: the Gallery, where curation is off, passes none of them and
 // gets a bar of download + the maintenance ⋯ (regenerate, resolve location, ML)
 // — plus the ♥ (migration 0058), which is not curation: it judges no final.
-export default function BulkActionBar({
-  count,
-  onSelectAll,
-  onClear,
-  onFavourite,
-  onPick,
-  onReject,
-  onStar,
-  onTag,
-  onExport,
-  download,
-  onRegenerate,
-  onGeocode,
-  onGeotag,
-  onSetDevice,
-  onExempt,
-  onCorrectTime,
-  onOpenInAtelier,
-  onMl,
-  onDelete,
-}: {
+//
+// A viewer account (useCanEdit) gets the two verbs it may use whatever the host
+// passes: Download, and Open in Atelier behind ⋯.
+export default function BulkActionBar(props: BulkActionBarProps) {
+  const canEdit = useCanEdit();
+  const { count, onSelectAll, onClear, onDownload, onOpenInAtelier } = props;
+  return <Bar {...(canEdit ? props : { count, onSelectAll, onClear, onDownload, onOpenInAtelier })} />;
+}
+
+type BulkActionBarProps = {
   /** How many assets are currently selected. */
   count: number;
   /** Select every asset loaded into the grid. */
@@ -60,18 +49,11 @@ export default function BulkActionBar({
   /** Add (`add`) or remove a tag by name across the selection. */
   onTag?: (name: string, add: boolean) => void;
   onExport?: () => void;
-  /** Pull the selection's original files down (the shared DownloadMenu: ZIP /
-   * each file / save-to-folder). Omitted when the host doesn't offer it. */
-  download?: {
-    zipHref: string;
-    zipName: string;
-    listFiles: () => Promise<DownloadFile[]>;
-    onMessage?: (msg: string | null) => void;
-    zipUnavailable?: string | null;
-  };
-  onRegenerate: () => void;
+  /** Open the Download dialog on the selection (DownloadModal). */
+  onDownload: () => void;
+  onRegenerate?: () => void;
   /** Resolve the GPS coordinates of the selection to place names. */
-  onGeocode: () => void;
+  onGeocode?: () => void;
   /** Manually set the GPS position of the selection (picker + recap flow).
    * Omitted when the host surface doesn't offer it. */
   onGeotag?: () => void;
@@ -95,7 +77,29 @@ export default function BulkActionBar({
   /** Soft-delete the selection (⋯ menu + the Delete key). Omitted where
    * curation is off. */
   onDelete?: () => void;
-}) {
+};
+
+function Bar({
+  count,
+  onSelectAll,
+  onClear,
+  onFavourite,
+  onPick,
+  onReject,
+  onStar,
+  onTag,
+  onExport,
+  onDownload,
+  onRegenerate,
+  onGeocode,
+  onGeotag,
+  onSetDevice,
+  onExempt,
+  onCorrectTime,
+  onOpenInAtelier,
+  onMl,
+  onDelete,
+}: BulkActionBarProps) {
   const [tagInput, setTagInput] = useState("");
   const [tagOpen, setTagOpen] = useState(false);
   const tagRef = useRef<HTMLSpanElement>(null);
@@ -157,22 +161,30 @@ export default function BulkActionBar({
           } as MenuItem,
         ]
       : []),
-    {
-      key: "regenerate",
-      label: "Regenerate derivatives",
-      hint: "Rebuild thumbnail + proxy",
-      icon: "↻",
-      disabled: none,
-      onSelect: onRegenerate,
-    },
-    {
-      key: "geocode",
-      label: "Resolve location",
-      hint: "GPS → place names",
-      icon: "📍",
-      disabled: none,
-      onSelect: onGeocode,
-    },
+    ...(onRegenerate
+      ? [
+          {
+            key: "regenerate",
+            label: "Regenerate derivatives",
+            hint: "Rebuild thumbnail + proxy",
+            icon: "↻",
+            disabled: none,
+            onSelect: onRegenerate,
+          } as MenuItem,
+        ]
+      : []),
+    ...(onGeocode
+      ? [
+          {
+            key: "geocode",
+            label: "Resolve location",
+            hint: "GPS → place names",
+            icon: "📍",
+            disabled: none,
+            onSelect: onGeocode,
+          } as MenuItem,
+        ]
+      : []),
     ...(onGeotag
       ? [
           {
@@ -360,21 +372,15 @@ export default function BulkActionBar({
         </span>
       )}
       {onExport && (
-        <button className="btn" disabled={none} onClick={onExport}>
-          ⤓<span className="bulk-label">Export</span>
+        <button className="btn" disabled={none} onClick={onExport} title="Export to Capture One, Immich…">
+          {Icons.folder}
+          <span className="bulk-label">Export…</span>
         </button>
       )}
-      {download && (
-        <DownloadMenu
-          zipHref={download.zipHref}
-          zipName={download.zipName}
-          listFiles={download.listFiles}
-          onMessage={download.onMessage}
-          zipUnavailable={download.zipUnavailable}
-          triggerClassName="btn"
-          disabled={none}
-        />
-      )}
+      <button className="btn" disabled={none} onClick={onDownload} title="Download to this computer">
+        {Icons.download}
+        <span className="bulk-label">Download…</span>
+      </button>
       <ActionMenu ariaLabel="More selection actions" items={more} disabled={none} />
     </div>
   );

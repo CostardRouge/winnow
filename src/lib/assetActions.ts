@@ -78,91 +78,10 @@ export async function favouriteAssets(ids: number[], favourite: boolean): Promis
   });
 }
 
-// Pull the indexed original (abs_path) for a single asset down to the browser as
-// an attachment. Goes straight at the /download route — which streams the real
-// file even when no derivative exists yet — so you can inspect a Pending/failed
-// item that has no preview. Triggered through a throwaway anchor so the current
-// page isn't navigated away from.
-export function downloadAssetOriginal(id: number): void {
-  if (typeof document === "undefined") return;
-  const a = document.createElement("a");
-  a.href = `/api/assets/${id}/download`;
-  a.download = "";
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-}
-
 // One file the Download menu can pull: the name to save it under and the URL the
-// browser hits to fetch the bytes (a per-file download endpoint). Shared by the
-// session media download (originals) and the export download (copied output) so
-// the same dropdown drives both even though the sources differ.
+// browser hits to fetch the bytes (a per-file download endpoint): an export's
+// copied output, or a selection in any form (app/downloads.tsx).
 export type DownloadFile = { filename: string; href: string };
-
-// The flat manifest of a session's downloadable originals, mapped to the shape
-// the Download menu consumes: each non-deleted asset pulled through its own
-// /download endpoint (which streams the original even with no derivative yet).
-export async function sessionDownloadFiles(
-  sessionId: number,
-): Promise<DownloadFile[]> {
-  const res = await fetch(`/api/sessions/${sessionId}/files`);
-  if (!res.ok) {
-    const body = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new Error(body.error ?? `Couldn’t list files (${res.status})`);
-  }
-  const body = (await res.json()) as {
-    files?: { id: number; filename: string }[];
-    sidecars?: { id: number; filename: string }[];
-  };
-  const files = (body.files ?? []).map((f) => ({
-    filename: f.filename,
-    href: `/api/assets/${f.id}/download`,
-  }));
-  // Video sidecars (Sony XML/THM, DJI .SRT) travel with their clip: pull each
-  // through its own endpoint so "each file" / "save to folder" carry them too.
-  const sidecars = (body.sidecars ?? []).map((s) => ({
-    filename: s.filename,
-    href: `/api/sidecars/${s.id}/download`,
-  }));
-  return [...files, ...sidecars];
-}
-
-// The per-file manifest of an ad-hoc grid selection, built from the rows the
-// grid already holds (no extra fetch): each asset through its own /download
-// endpoint, any sidecars the row carries riding along — the same shape the
-// session manifest resolves to, so the shared Download menu drives both.
-export function selectionDownloadFiles(
-  rows: {
-    id: number;
-    filename: string;
-    sidecars?: { id: number; filename: string }[] | null;
-  }[],
-): DownloadFile[] {
-  return rows.flatMap((a) => [
-    { filename: a.filename, href: `/api/assets/${a.id}/download` },
-    ...(a.sidecars ?? []).map((s) => ({
-      filename: s.filename,
-      href: `/api/sidecars/${s.id}/download`,
-    })),
-  ]);
-}
-
-// The matching whole-selection ZIP URL (api/assets/download): every id in the
-// query string, streamed back as one archive with the sidecars included.
-/** Most files one selection ZIP takes — mirrors MAX_IDS in
- *  api/assets/download (the ids ride the URL, so the link has to stay short). */
-export const SELECTION_ZIP_MAX = 1000;
-
-/** Why a selection cannot go out as one ZIP, or null when it can. */
-export function selectionZipUnavailable(count: number): string | null {
-  return count > SELECTION_ZIP_MAX
-    ? `Up to ${SELECTION_ZIP_MAX.toLocaleString("en-GB")} files per ZIP — ${count.toLocaleString("en-GB")} selected. Export them instead.`
-    : null;
-}
-
-export function selectionZipHref(ids: number[]): string {
-  return `/api/assets/download?ids=${ids.join(",")}`;
-}
 
 // Add (or remove) a single tag by name across the given assets.
 export async function tagAssets(

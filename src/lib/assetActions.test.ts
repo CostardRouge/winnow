@@ -9,7 +9,6 @@ import {
   deleteAssets,
   deleteAssetsByFilter,
   rateAssets,
-  selectionZipUnavailable,
   tagAssets,
 } from "./assetActions";
 
@@ -50,11 +49,6 @@ test("an accepted write resolves", async () => {
   await rateAssets([1, 2], { star: 3 });
   await tagAssets([1], "trip", false);
   await deleteAssets([1, 2]);
-});
-
-test("a selection past the ZIP's limit says why instead of linking to a 400", () => {
-  assert.equal(selectionZipUnavailable(1000), null);
-  assert.match(selectionZipUnavailable(1001) ?? "", /Up to 1,000 files per ZIP — 1,001 selected/);
 });
 
 // A verdict given in the viewer rates ONE media through its own route — the

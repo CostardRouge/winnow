@@ -8,8 +8,7 @@ import type { DownloadFile } from "@/lib/assetActions";
  * The per-export action bar — a `.seg-actions` segmented control (the language
  * the map's zone actions also use): a labelled Download segment (the shared
  * DownloadMenu: ZIP / each file / save-to-folder) joined to an icon-only Delete.
- * The download source is the export's copied output; the menu itself is shared
- * with the session media download, which points it at the originals instead.
+ * The download source is the export's copied output.
  */
 export default function ExportActions({
   zipHref,
@@ -17,7 +16,6 @@ export default function ExportActions({
   listFiles,
   canDownload,
   deleteTitle,
-  onMessage,
   onDelete,
   deleteBusy,
 }: {
@@ -31,8 +29,6 @@ export default function ExportActions({
   canDownload: boolean;
   /** Overrides the Delete tooltip — a push has no copied files to remove. */
   deleteTitle?: string;
-  /** Surface transient download status to the card. */
-  onMessage?: (msg: string | null) => void;
   onDelete: () => void;
   deleteBusy: boolean;
 }) {
@@ -43,7 +39,6 @@ export default function ExportActions({
           zipHref={zipHref}
           zipName={zipName}
           listFiles={listFiles}
-          onMessage={onMessage}
           triggerClassName="seg-btn"
         />
       )}

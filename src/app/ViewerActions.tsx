@@ -2,7 +2,42 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Verdict } from "@/lib/types";
+import type { DownloadRow } from "@/lib/downloadPlan";
+import { useCanEdit } from "./AppContext";
+import DownloadSubmenu, { DownloadEntries } from "./DownloadSubmenu";
 import { HeartIcon } from "./FavouriteHeart";
+import { Icons } from "./ui";
+
+type ViewerActionsProps = {
+  /** The ♥ (migration 0058), beside the cull. */
+  favourite?: boolean;
+  /** Optional: the ♥ toggle (F). Offered in the Gallery too. */
+  onFavourite?: (on: boolean) => void;
+  verdict?: Verdict;
+  star?: number;
+  /** Optional: the Pick/Reject toggle. Omitted where curation is off. */
+  onVerdict?: (v: Verdict) => void;
+  /** Optional: the star row. Omitted where curation is off. */
+  onStar?: (n: number) => void;
+  onExport?: () => void;
+  /** Optional: the media on screen, whose download formats the menu offers. */
+  asset?: DownloadRow;
+  onRegenerate?: () => void;
+  /** Optional: resolve the GPS coordinates to place names (country/city/POI). */
+  onGeocode?: () => void;
+  /** Optional: manually set the capture location (picker + recap flow). */
+  onGeotag?: () => void;
+  /** Optional: correct a wrong camera clock (CaptureTimeModal, key T). */
+  onCorrectTime?: () => void;
+  /** Optional: hand this media to Atelier (AtelierHandoffModal). Omitted when
+   * the instance has no ATELIER_URL. */
+  onOpenInAtelier?: () => void;
+  /** Optional: (re)run the ML analysis (faces + OCR) on this media. */
+  onMl?: () => void;
+  onDelete?: () => void;
+  /** Optional: when provided, the overflow menu offers a quick tag input. */
+  onTag?: (name: string) => void;
+};
 
 // The viewer's action bar, grouped by intent instead of a flat row of buttons:
 //   [ ♥ ]   [ ✕ Reject | ✓ Pick ]   ★★★★★   [ ⋯ More ▾ ]
@@ -23,7 +58,16 @@ import { HeartIcon } from "./FavouriteHeart";
 // it gets a bare "⋯ More" with nothing that rates, tags, exports or deletes —
 // and the ♥, the one mark it takes (migration 0058): a favourite judges no
 // final, it says "show this one".
-export default function ViewerActions({
+//
+// A viewer account (useCanEdit) is offered what it may do whatever the host
+// passes: the download formats and Open in Atelier.
+export default function ViewerActions(props: ViewerActionsProps) {
+  const canEdit = useCanEdit();
+  const { asset, onOpenInAtelier } = props;
+  return <ActionBar {...(canEdit ? props : { asset, onOpenInAtelier })} />;
+}
+
+function ActionBar({
   favourite,
   onFavourite,
   verdict,
@@ -31,7 +75,7 @@ export default function ViewerActions({
   onVerdict,
   onStar,
   onExport,
-  onDownload,
+  asset,
   onRegenerate,
   onGeocode,
   onGeotag,
@@ -40,36 +84,7 @@ export default function ViewerActions({
   onMl,
   onDelete,
   onTag,
-}: {
-  /** The ♥ (migration 0058), beside the cull. */
-  favourite?: boolean;
-  /** Optional: the ♥ toggle (F). Offered in the Gallery too. */
-  onFavourite?: (on: boolean) => void;
-  verdict?: Verdict;
-  star?: number;
-  /** Optional: the Pick/Reject toggle. Omitted where curation is off. */
-  onVerdict?: (v: Verdict) => void;
-  /** Optional: the star row. Omitted where curation is off. */
-  onStar?: (n: number) => void;
-  onExport?: () => void;
-  /** Optional: pull the original file down to inspect it (works pre-derivative). */
-  onDownload?: () => void;
-  onRegenerate?: () => void;
-  /** Optional: resolve the GPS coordinates to place names (country/city/POI). */
-  onGeocode?: () => void;
-  /** Optional: manually set the capture location (picker + recap flow). */
-  onGeotag?: () => void;
-  /** Optional: correct a wrong camera clock (CaptureTimeModal, key T). */
-  onCorrectTime?: () => void;
-  /** Optional: hand this media to Atelier (AtelierHandoffModal). Omitted when
-   * the instance has no ATELIER_URL. */
-  onOpenInAtelier?: () => void;
-  /** Optional: (re)run the ML analysis (faces + OCR) on this media. */
-  onMl?: () => void;
-  onDelete?: () => void;
-  /** Optional: when provided, the overflow menu offers a quick tag input. */
-  onTag?: (name: string) => void;
-}) {
+}: ViewerActionsProps) {
   const [open, setOpen] = useState(false);
   const [tagging, setTagging] = useState(false);
   const [tag, setTag] = useState("");
@@ -106,6 +121,9 @@ export default function ViewerActions({
   const toggleVerdict = (v: Verdict) => onVerdict?.(verdict === v ? "unrated" : v);
   const toggleStar = (n: number) => onStar?.(star === n ? 0 : n);
   const rating = star ?? 0;
+  // Nothing in the menu but the download: it says so, and lists the formats.
+  const only =
+    asset && !(onTag || onExport || onRegenerate || onGeocode || onGeotag || onCorrectTime || onOpenInAtelier || onMl || onDelete);
 
   return (
     <div className="viewer-actions">
@@ -173,7 +191,7 @@ export default function ViewerActions({
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
         >
-          ⋯ <span className="vbar-label">More</span>
+          {only ? "⇩ Download" : <>⋯ <span className="vbar-label">More</span></>}
         </button>
         {open && (
           <div className="vbar-menu" role="menu">
@@ -217,22 +235,15 @@ export default function ViewerActions({
                   close();
                 }}
               >
-                <span className="vbar-menu-ic">⤓</span> Export
+                <span className="vbar-menu-ic">{Icons.folder}</span> Export to Capture One / Immich…
               </button>
             )}
-            {onDownload && (
-              <button
-                type="button"
-                role="menuitem"
-                className="vbar-menu-item"
-                onClick={() => {
-                  onDownload();
-                  close();
-                }}
-              >
-                <span className="vbar-menu-ic">⇩</span> Download original
-              </button>
-            )}
+            {asset &&
+              (only ? (
+                <DownloadEntries asset={asset} skin="vbar-menu" onDone={close} />
+              ) : (
+                <DownloadSubmenu asset={asset} skin="vbar-menu" onDone={close} />
+              ))}
             {onRegenerate && (
               <button
                 type="button"
