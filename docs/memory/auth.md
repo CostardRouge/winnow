@@ -2,7 +2,7 @@
 
 Read before touching login, invites, sessions, roles, `src/proxy.ts` or `src/lib/{auth,authz,roles,sesame,sesameRole}.ts`.
 
-Seeded 2026-08-20 from `src/proxy.ts`, `src/lib/auth.ts`, `src/lib/authz.ts` and `README.md` "Authentication / access". The README section is the user-facing description; this file keeps the invariants a change can break.
+Seeded 2026-08-20 from `src/proxy.ts`, `src/lib/auth.ts`, `src/lib/authz.ts` and `GUIDE.md` "Authentication / access". The guide section is the user-facing description; this file keeps the invariants a change can break.
 
 ## Identity moved into the app; the reverse proxy is no longer the gate (2026-08-20)
 

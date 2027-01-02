@@ -2,7 +2,7 @@
 
 Read before touching the overall shape: the storage layer, deduplication, the originals policy, the app/worker split.
 
-Seeded 2026-08-20 from `README.md`, `docs/ARCHITECTURE-REVIEW.md`, `src/lib/` and the compose files. `README.md` "Architecture" and the review's §1 system map are the reference; this file keeps only what a change is likely to violate.
+Seeded 2026-08-20 from `README.md`, `docs/ARCHITECTURE-REVIEW.md`, `src/lib/` and the compose files. `GUIDE.md` "Architecture" and the review's §1 system map are the reference; this file keeps only what a change is likely to violate.
 
 ## The originals are read once — everything else is derived (2026-08-20)
 
@@ -14,7 +14,7 @@ Seeded 2026-08-20 from `README.md`, `docs/ARCHITECTURE-REVIEW.md`, `src/lib/` an
 
 ## Derivatives: disk cache behind an S3-shaped interface (2026-08-20)
 
-**Decision**: derivative storage is a small driver interface (`src/lib/storage/`) with a disk implementation as the default; `STORAGE_DRIVER=s3` switches it to MinIO without touching call sites (§12 decision 1 in `README.md`).
+**Decision**: derivative storage is a small driver interface (`src/lib/storage/`) with a disk implementation as the default; `STORAGE_DRIVER=s3` switches it to MinIO without touching call sites (§12 decision 1 in `GUIDE.md`).
 
 **Why**: the MVP does not need object storage, but the maintainer did not want the disk assumption to leak into the pipeline and make MinIO a rewrite later.
 

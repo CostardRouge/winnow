@@ -3,7 +3,7 @@
 Thanks for your interest in improving Winnow! This guide covers how to get a dev
 environment running, the checks your change has to pass, and the conventions the
 project follows. For *what* Winnow is and *how* it's architected, read the
-[README](README.md) first.
+[README](README.md) and the [guide](GUIDE.md) first.
 
 By contributing you agree that your contributions are licensed under the
 project's [MIT License](LICENSE).
@@ -35,7 +35,7 @@ npm run dev             # UI + API on http://localhost:3000
 npm run worker          # in another terminal: the BullMQ workers
 ```
 
-See the [README "Getting started"](README.md#getting-started) section for the
+See the [guide's "Getting started"](GUIDE.md#getting-started) section for the
 full set of options (NAS mounts, the standalone compose, sample media, …).
 
 ### Configuration
